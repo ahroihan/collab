@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Emergency Restore — WCollab</title>
+    <link rel="icon" href="assets/img/logo.png" type="image/x-icon" />
+    <link rel="stylesheet" href="assets/css/style.css" />
+  </head>
+  <body>
+    <div class="auth-wrap">
+      <div class="auth-card" style="max-width: 520px">
+        <h2>Emergency Restore</h2>
+        <p class="sub">
+          Upload a SQL backup to restore the database. Requires the backup key
+          from <code>config.php</code>.
+        </p>
+
+        <div class="alert error" id="err"></div>
+        <div class="alert success" id="ok"></div>
+
+        <form id="form">
+          <div class="field">
+            <label>Backup Key *</label>
+            <input
+              type="password"
+              id="backupKey"
+              required
+              autocomplete="off"
+              placeholder="Long random key from config.php"
+            />
+          </div>
+
+          <div class="field">
+            <label>SQL File (.sql, max 50 MB) *</label>
+            <input type="file" id="sqlFile" accept=".sql" required />
+          </div>
+
+          <div class="field">
+            <label style="display: flex; gap: 8px; align-items: center">
+              <input type="checkbox" id="confirm" style="width: auto" />
+              I understand this will overwrite the live database
+            </label>
+          </div>
+
+          <button
+            class="btn danger"
+            type="submit"
+            style="width: 100%; justify-content: center; margin-top: 12px"
+          >
+            Restore Database
+          </button>
+        </form>
+
+        <div class="auth-footer">
+          <a href="index.html">← Back to home</a>
+        </div>
+      </div>
+    </div>
+
+    <script src="assets/js/config.js"></script>
+    <script src="assets/js/api.js"></script>
+    <script>
+      const form = document.getElementById("form");
+      const err = document.getElementById("err");
+      const ok = document.getElementById("ok");
+
+      function show(el, msg) {
+        el.textContent = msg;
+        el.classList.add("show");
+      }
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        err.classList.remove("show");
+        ok.classList.remove("show");
+
+        const key = document.getElementById("backupKey").value.trim();
+        const file = document.getElementById("sqlFile").files[0];
+        const conf = document.getElementById("confirm").checked;
+
+        if (!key) return show(err, "Backup key is required.");
+        if (!file) return show(err, "Choose a .sql file first.");
+        if (!conf) return show(err, "Tick the confirmation checkbox.");
+        if (file.size > 50 * 1024 * 1024)
+          return show(err, "File too large (max 50 MB).");
+
+        const fd = new FormData();
+        fd.append("sql_file", file);
+
+        try {
+          const res = await fetch(API.base + "/backup/restore", {
+            method: "POST",
+            headers: { "X-Backup-Key": key }, // no Authorization header
+            body: fd,
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            if (res.status === 401) throw new Error("Backup key is missing.");
+            if (res.status === 403) throw new Error("Invalid backup key.");
+            if (res.status === 429)
+              throw new Error("Too many attempts. Wait 10 minutes.");
+            throw new Error(
+              data.error || "Restore failed (" + res.status + ")",
+            );
+          }
+          show(
+            ok,
+            "Restored " +
+              data.statements +
+              " statements from " +
+              data.filename +
+              ".",
+          );
+        } catch (e2) {
+          show(err, e2.message);
+        }
+      });
+    </script>
+  </body>
+</html>

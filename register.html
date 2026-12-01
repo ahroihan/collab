@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Register — WCollab</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="assets/img/logo.png" type="image/x-icon" />
+    <link rel="stylesheet" href="assets/css/style.css" />
+    <style>
+      .auth-card.wide {
+        max-width: 780px;
+      }
+      .section-title {
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.8px;
+        color: var(--muted);
+        margin: 22px 0 12px;
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 6px;
+      }
+      .challenge {
+        background: var(--panel-2);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 14px;
+        margin: 20px 0 6px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .challenge .q {
+        font-size: 15px;
+      }
+      .challenge .q b {
+        color: var(--primary);
+        font-size: 18px;
+      }
+      .challenge input {
+        width: 100px;
+        padding: 8px 10px;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        color: var(--text);
+        border-radius: 8px;
+        font-size: 15px;
+        text-align: center;
+      }
+      .challenge .refresh {
+        background: transparent;
+        border: 1px solid var(--border);
+        color: var(--muted);
+        padding: 6px 10px;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="auth-wrap">
+      <div class="auth-card wide">
+        <h2>Create Account</h2>
+        <p class="sub">Complete your profile to join the platform</p>
+
+        <div class="alert error" id="alert"></div>
+        <div class="alert success" id="ok"></div>
+
+        <form id="regForm" autocomplete="on">
+          <!-- ============= ACCOUNT ============= -->
+          <div class="section-title">Account</div>
+
+          <div class="field">
+            <label>Full Name (without titles) *</label>
+            <input
+              id="full_name"
+              maxlength="150"
+              required
+              placeholder="e.g. Budi Santoso"
+            />
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>Email *</label>
+              <input type="email" id="email" required autocomplete="email" />
+            </div>
+            <div class="field">
+              <label>Password *</label>
+              <input
+                type="password"
+                id="password"
+                required
+                minlength="8"
+                autocomplete="new-password"
+              />
+              <div class="hint">Min 8 chars, letters &amp; numbers.</div>
+            </div>
+          </div>
+
+          <!-- ============= IDENTITY ============= -->
+          <div class="section-title">Identity</div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>NIK (16 digits) *</label>
+              <input
+                id="nik"
+                maxlength="16"
+                pattern="\d{16}"
+                required
+                placeholder="e.g. 3172051204950003"
+              />
+            </div>
+            <div class="field">
+              <label>NPWP (optional)</label>
+              <input
+                id="npwp"
+                maxlength="20"
+                placeholder="e.g. 09.254.294.3-407.000"
+              />
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>Gender *</label>
+              <select id="gender" required>
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>WhatsApp *</label>
+              <input
+                id="whatsapp"
+                maxlength="20"
+                required
+                placeholder="e.g. 628123456789"
+              />
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>Religion *</label>
+              <select id="religion" required>
+                <option value="">— Select —</option>
+                <option value="islam">Islam</option>
+                <option value="christian">Christian</option>
+                <option value="catholic">Catholic</option>
+                <option value="hindu">Hindu</option>
+                <option value="buddhist">Buddhist</option>
+                <option value="confucian">Confucian</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Marital Status *</label>
+              <select id="marital_status" required>
+                <option value="">— Select —</option>
+                <option value="single">Single (Belum Kawin)</option>
+                <option value="married">Married (Kawin)</option>
+                <option value="divorced">Divorced (Cerai Hidup)</option>
+                <option value="widowed">Widowed (Cerai Mati)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>Birth Place *</label>
+              <input id="birth_place" maxlength="100" required />
+            </div>
+            <div class="field">
+              <label>Birth Date *</label>
+              <input type="date" id="birth_date" required />
+            </div>
+          </div>
+
+          <!-- ============= ADDRESS (Country first) ============= -->
+          <div class="section-title">Address</div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>Country *</label>
+              <select id="country" required>
+                <option value="">— Select country —</option>
+                <option value="Indonesia">Indonesia</option>
+                <option value="Malaysia">Malaysia</option>
+                <option value="Singapore">Singapore</option>
+                <option value="Thailand">Thailand</option>
+                <option value="Philippines">Philippines</option>
+                <option value="Vietnam">Vietnam</option>
+                <option value="Brunei">Brunei</option>
+                <option value="Timor Leste">Timor Leste</option>
+                <option value="Australia">Australia</option>
+                <option value="United States">United States</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Province / State *</label>
+              <input id="province" maxlength="80" required />
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>City / Regency *</label>
+              <input id="city" maxlength="80" required />
+            </div>
+            <div class="field">
+              <label>Postal Code</label>
+              <input id="postal_code" maxlength="10" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Full Address *</label>
+            <textarea
+              id="address"
+              maxlength="500"
+              required
+              placeholder="Street, number, RT/RW, district…"
+            ></textarea>
+          </div>
+
+          <!-- ============= ACADEMIC ============= -->
+          <div class="section-title">Academic</div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>Campus / Institution *</label>
+              <input id="campus_name" maxlength="150" required />
+            </div>
+            <div class="field">
+              <label>Study Program *</label>
+              <input id="study_program" maxlength="100" required />
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>NIDN (Lecturer ID)</label>
+              <input id="nidn" maxlength="20" />
+            </div>
+            <div class="field">
+              <label>NUPTK (Teacher ID)</label>
+              <input id="nuptk" maxlength="20" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Occupation *</label>
+            <input
+              id="occupation"
+              maxlength="80"
+              required
+              placeholder="e.g. Lecturer, Researcher, Student"
+            />
+          </div>
+
+          <!-- ============= MATH VERIFICATION ============= -->
+          <div class="section-title">Human Verification</div>
+
+          <div class="challenge">
+            <span class="q">Solve: <b id="chQuestion">—</b> =</span>
+            <input
+              id="chAnswer"
+              inputmode="numeric"
+              required
+              placeholder="?"
+              autocomplete="off"
+            />
+            <button type="button" class="refresh" id="chRefresh">
+              ↻ New question
+            </button>
+          </div>
+          <div class="hint" style="color: var(--muted); font-size: 12px">
+            Answer the simple math question above before clicking Register.
+          </div>
+
+          <button
+            class="btn"
+            type="submit"
+            style="width: 100%; justify-content: center; margin-top: 20px"
+          >
+            Register
+          </button>
+        </form>
+
+        <div class="auth-footer">
+          Already have an account? <a href="login.html">Sign In</a>
+        </div>
+      </div>
+    </div>
+
+    <script src="assets/js/config.js"></script>
+    <script src="assets/js/api.js"></script>
+    <script>
+      const form = document.getElementById("regForm");
+      const alertBox = document.getElementById("alert");
+      const okBox = document.getElementById("ok");
+      const chQuestion = document.getElementById("chQuestion");
+      const chAnswer = document.getElementById("chAnswer");
+      const chRefresh = document.getElementById("chRefresh");
+      let challengeId = "";
+
+      // Load a fresh math challenge from backend
+      async function loadChallenge() {
+        chQuestion.textContent = "…";
+        chAnswer.value = "";
+        try {
+          const data = await API.post("/auth/challenge", {
+            purpose: "register",
+          });
+          challengeId = data.challenge_id;
+          chQuestion.textContent = data.question;
+        } catch (err) {
+          chQuestion.textContent = "error";
+          alertBox.textContent = "Cannot load challenge — retry.";
+          alertBox.classList.add("show");
+        }
+      }
+      chRefresh.addEventListener("click", loadChallenge);
+      loadChallenge();
+
+      // Submit registration
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        alertBox.classList.remove("show");
+        okBox.classList.remove("show");
+
+        if (!challengeId) {
+          alertBox.textContent = "Verification missing — reload the page.";
+          alertBox.classList.add("show");
+          return;
+        }
+        const answer = chAnswer.value.trim();
+        if (answer === "" || isNaN(Number(answer))) {
+          alertBox.textContent = "Please solve the math question.";
+          alertBox.classList.add("show");
+          return;
+        }
+
+        // Build payload
+        const payload = {
+          challenge_id: challengeId,
+          challenge_answer: Number(answer),
+
+          full_name: form.full_name.value.trim(),
+          email: form.email.value.trim(),
+          password: form.password.value,
+
+          nik: form.nik.value.trim(),
+          npwp: form.npwp.value.trim(),
+          gender: form.gender.value,
+          birth_place: form.birth_place.value.trim(),
+          birth_date: form.birth_date.value,
+          whatsapp: form.whatsapp.value.trim(),
+          religion: form.religion.value,
+          marital_status: form.marital_status.value,
+
+          country: form.country.value,
+          province: form.province.value.trim(),
+          city: form.city.value.trim(),
+          postal_code: form.postal_code.value.trim(),
+          address: form.address.value.trim(),
+
+          campus_name: form.campus_name.value.trim(),
+          study_program: form.study_program.value.trim(),
+          nidn: form.nidn.value.trim(),
+          nuptk: form.nuptk.value.trim(),
+          occupation: form.occupation.value.trim(),
+        };
+
+        try {
+          const data = await API.post("/auth/register", payload);
+          API.setToken(data.token);
+          okBox.textContent = "Account created — redirecting to dashboard…";
+          okBox.classList.add("show");
+          setTimeout(() => (location.href = "index.html"), 900);
+        } catch (err) {
+          alertBox.textContent = err.message;
+          alertBox.classList.add("show");
+          // Challenge is consumed — get a new one
+          loadChallenge();
+        }
+      });
+    </script>
+  </body>
+</html>

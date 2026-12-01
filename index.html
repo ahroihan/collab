@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>WCollab — Collaborate on Books & IP Rights</title>
+    <link rel="icon" href="assets/img/logo.png" type="image/x-icon" />
+    <link rel="stylesheet" href="assets/css/style.css" />
+    <style>
+      .hero {
+        max-width: 900px;
+        margin: 60px auto 40px;
+        padding: 0 24px;
+        text-align: center;
+      }
+      .hero h1 {
+        font-size: 40px;
+        margin: 0 0 12px;
+      }
+      .hero p {
+        color: var(--muted);
+        font-size: 18px;
+        margin: 0 0 30px;
+      }
+      .hero #cta {
+        display: flex;
+        gap: 12px;
+        justify-content: center;
+        flex-wrap: wrap;
+      }
+      .hero .btn.lg {
+        padding: 14px 28px;
+        font-size: 16px;
+      }
+
+      .features {
+        max-width: 1000px;
+        margin: 60px auto;
+        padding: 0 24px;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 20px;
+      }
+      .feature {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 24px;
+      }
+      .feature h3 {
+        margin: 0 0 8px;
+        font-size: 16px;
+      }
+      .feature p {
+        color: var(--muted);
+        font-size: 14px;
+        margin: 0;
+        line-height: 1.6;
+      }
+      .feature .ico {
+        font-size: 24px;
+        margin-bottom: 10px;
+      }
+
+      .split {
+        max-width: 1000px;
+        margin: 60px auto;
+        padding: 0 24px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 24px;
+      }
+      @media (max-width: 720px) {
+        .split {
+          grid-template-columns: 1fr;
+        }
+      }
+      .split .panel {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 24px;
+      }
+      .split h3 {
+        margin-top: 0;
+      }
+      .split ul {
+        padding-left: 20px;
+        color: var(--muted);
+        line-height: 1.9;
+      }
+
+      footer {
+        text-align: center;
+        color: var(--muted);
+        font-size: 13px;
+        padding: 40px 20px;
+        border-top: 1px solid var(--border);
+        margin-top: 80px;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Top bar: show only if logged in -->
+    <div
+      id="topbar"
+      style="
+        display: none;
+        padding: 14px 24px;
+        border-bottom: 1px solid var(--border);
+      "
+    >
+      <div
+        style="
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+        "
+      >
+        <strong>📚 WCollab</strong>
+        <div>
+          <a href="dashboard.html" class="btn sm">Dashboard</a>
+          <a href="#" id="signout" class="btn sm secondary">Sign Out</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Hero -->
+    <section class="hero">
+      <h1>Collaborate on Books &amp; Intellectual Property</h1>
+      <p>
+        Join admin-curated book and IP titles, pay a transparent fee, and become
+        a publicly-listed collaborator. Submit your own concept and let admins
+        shape it into an official title.
+      </p>
+      <div id="cta">
+        <a href="register.html" class="btn lg">Create Account</a>
+        <a href="login.html" class="btn lg secondary">Sign In</a>
+      </div>
+    </section>
+
+    <!-- What you get -->
+    <div class="features">
+      <div class="feature">
+        <div class="ico">📖</div>
+        <h3>Admin-Curated Titles</h3>
+        <p>
+          Every book and IP title is verified and managed by the admin team. You
+          choose which available title to join — no empty self-published
+          entries.
+        </p>
+      </div>
+      <div class="feature">
+        <div class="ico">🤝</div>
+        <h3>Public Collaboration</h3>
+        <p>
+          Your name, campus, and role appear on the title page. Anyone can see
+          who collaborated on which book or IP registration.
+        </p>
+      </div>
+      <div class="feature">
+        <div class="ico">💳</div>
+        <h3>Transparent Join Fee</h3>
+        <p>
+          Each title publishes a minimum contribution. Once admin approves your
+          payment, you are officially a collaborator.
+        </p>
+      </div>
+      <div class="feature">
+        <div class="ico">💡</div>
+        <h3>Suggest a Concept</h3>
+        <p>
+          Have an idea? Submit a proposed title and concept to admins. Approved
+          concepts become new collaborative titles.
+        </p>
+      </div>
+    </div>
+
+    <!-- Benefits vs obligations -->
+    <div class="split">
+      <div class="panel">
+        <h3>✅ What You Get</h3>
+        <ul>
+          <li>Public collaborator profile on every title you join</li>
+          <li>Access to admin-verified book and HAKI registrations</li>
+          <li>Transparent payment status and approval history</li>
+          <li>Ability to submit concepts for new titles</li>
+          <li>Full dashboard tracking your contributions</li>
+          <li>Verified identity badge after admin review</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>📋 Your Obligations</h3>
+        <ul>
+          <li>Provide accurate NIK, NPWP, and personal information</li>
+          <li>Use a valid email and active WhatsApp number</li>
+          <li>Pay the minimum join fee for each title you join</li>
+          <li>Provide honest payment references for admin review</li>
+          <li>Submit concepts that respect copyright and IP law</li>
+          <li>Keep account credentials private and secure</li>
+        </ul>
+      </div>
+    </div>
+
+    <footer>
+      © <span id="year"></span> WCollab — Book Collaboration &amp; IP Rights
+    </footer>
+
+    <script src="assets/js/config.js"></script>
+    <script src="assets/js/api.js"></script>
+    <script>
+      document.getElementById("year").textContent = new Date().getFullYear();
+
+      // Show dashboard link if logged in
+      if (API.token()) {
+        document.getElementById("topbar").style.display = "block";
+        document.getElementById("cta").style.display = "none";
+        document.getElementById("signout").addEventListener("click", (e) => {
+          e.preventDefault();
+          API.setToken(null);
+          location.reload();
+        });
+      } else {
+        document.getElementById("cta").style.display = "block";
+      }
+    </script>
+  </body>
+</html>

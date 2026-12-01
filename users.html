@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Users — Admin</title>
+    <link rel="icon" href="assets/img/logo.png" type="image/x-icon" />
+    <link rel="stylesheet" href="assets/css/style.css" />
+    <script src="assets/js/config.js"></script>
+    <script src="assets/js/api.js"></script>
+    <script src="assets/js/sidebar.js"></script>
+  </head>
+  <body>
+    <div class="layout">
+      <aside class="sidebar"></aside>
+
+      <main class="main">
+        <h2>Registered Users</h2>
+        <p class="sub">Review and verify user accounts</p>
+
+        <div class="row">
+          <input
+            id="search"
+            placeholder="Search name or email…"
+            style="
+              max-width: 320px;
+              padding: 8px 12px;
+              background: var(--panel);
+              border: 1px solid var(--border);
+              border-radius: 8px;
+              color: var(--text);
+            "
+          />
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Email</th>
+                <th>NIK</th>
+                <th>Campus</th>
+                <th>Program</th>
+                <th>City</th>
+                <th>Verified</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="tbody">
+              <tr>
+                <td colspan="8" style="text-align: center; color: var(--muted)">
+                  Loading…
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+
+    <script>
+      if (!API.token()) location.href = "login.html";
+
+      let all = [];
+
+      function escapeHtml(s) {
+        return String(s ?? "").replace(
+          /[&<>"']/g,
+          (m) =>
+            ({
+              "&": "&amp;",
+              "<": "&lt;",
+              ">": "&gt;",
+              '"': "&quot;",
+              "'": "&#39;",
+            })[m],
+        );
+      }
+
+      function render(items) {
+        const tbody = document.getElementById("tbody");
+        if (!items.length) {
+          tbody.innerHTML =
+            '<tr><td colspan="8" style="text-align:center;color:var(--muted);">No users.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = items
+          .map(
+            (u) => `
+        <tr>
+          <td>${escapeHtml(u.full_name)}</td>
+          <td>${escapeHtml(u.email)}</td>
+          <td>${escapeHtml(u.nik || "—")}</td>
+          <td>${escapeHtml(u.campus_name || "—")}</td>
+          <td>${escapeHtml(u.study_program || "—")}</td>
+          <td>${escapeHtml(u.city || "—")}</td>
+          <td>
+            <span class="badge ${u.is_verified == 1 ? "granted" : "pending"}">
+              ${u.is_verified == 1 ? "Verified" : "Pending"}
+            </span>
+          </td>
+          <td>
+            <button class="btn sm ${u.is_verified == 1 ? "danger" : ""}"
+                    data-toggle="${u.id}" data-v="${u.is_verified == 1 ? 0 : 1}">
+              ${u.is_verified == 1 ? "Unverify" : "Verify"}
+            </button>
+          </td>
+        </tr>
+      `,
+          )
+          .join("");
+
+        tbody
+          .querySelectorAll("[data-toggle]")
+          .forEach((btn) =>
+            btn.addEventListener("click", () =>
+              toggleVerify(btn.dataset.toggle, +btn.dataset.v),
+            ),
+          );
+      }
+
+      async function toggleVerify(id, isVerified) {
+        try {
+          await API.put("/admin/users/" + id, { is_verified: isVerified });
+          await load();
+        } catch (err) {
+          alert(err.message);
+        }
+      }
+
+      async function load() {
+        try {
+          const data = await API.get("/admin/users");
+          all = data.items;
+          render(all);
+        } catch (err) {
+          if (err.message === "Unauthorized") location.href = "login.html";
+          else alert(err.message);
+        }
+      }
+
+      document.getElementById("search").addEventListener("input", (e) => {
+        const q = e.target.value.toLowerCase();
+        render(
+          all.filter(
+            (u) =>
+              u.full_name.toLowerCase().includes(q) ||
+              u.email.toLowerCase().includes(q),
+          ),
+        );
+      });
+
+      load();
+    </script>
+  </body>
+</html>

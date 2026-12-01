@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Admin Console — WCollab</title>
+    <link rel="icon" href="assets/img/logo.png" type="image/x-icon" />
+    <link rel="stylesheet" href="assets/css/style.css" />
+    <style>
+      .tabs {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 20px;
+        border-bottom: 1px solid var(--border);
+      }
+      .tab {
+        padding: 10px 16px;
+        cursor: pointer;
+        color: var(--muted);
+        border-bottom: 2px solid transparent;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .tab.active {
+        color: var(--text);
+        border-color: var(--primary);
+      }
+      .tab .count {
+        display: inline-block;
+        margin-left: 6px;
+        padding: 1px 8px;
+        background: var(--danger);
+        color: #fff;
+        border-radius: 999px;
+        font-size: 11px;
+      }
+      .tab-panel {
+        display: none;
+      }
+      .tab-panel.active {
+        display: block;
+      }
+      .review-note {
+        font-size: 12px;
+        color: var(--muted);
+        margin-top: 4px;
+      }
+      .amount {
+        font-weight: 700;
+        color: var(--success);
+      }
+    </style>
+    <script src="assets/js/config.js"></script>
+    <script src="assets/js/api.js"></script>
+    <script src="assets/js/sidebar.js"></script>
+  </head>
+  <body>
+    <div class="layout">
+      <aside class="sidebar"></aside>
+
+      <main class="main">
+        <h2>Admin Console</h2>
+        <p class="sub">Review pending join requests across all titles</p>
+        <div class="row" style="margin-bottom: 20px; gap: 10px">
+          <button class="btn" id="btnBackup">⬇️ Backup Database</button>
+          <button class="btn secondary" id="btnRestore">
+            ⬆️ Restore from SQL
+          </button>
+        </div>
+
+        <div class="tabs">
+          <div class="tab active" data-tab="books">
+            📖 Books Joins <span class="count" id="countBooks">0</span>
+          </div>
+          <div class="tab" data-tab="haki">
+            ⚖️ HAKI Joins <span class="count" id="countHaki">0</span>
+          </div>
+        </div>
+
+        <!-- BOOKS JOINS -->
+        <div class="tab-panel active" id="panel-books">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Title</th>
+                  <th>User</th>
+                  <th>Campus</th>
+                  <th>Amount</th>
+                  <th>Reference</th>
+                  <th>Submitted</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="booksBody">
+                <tr>
+                  <td
+                    colspan="8"
+                    style="text-align: center; color: var(--muted)"
+                  >
+                    Loading…
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- HAKI JOINS -->
+        <div class="tab-panel" id="panel-haki">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Title</th>
+                  <th>User</th>
+                  <th>Campus</th>
+                  <th>Amount</th>
+                  <th>Reference</th>
+                  <th>Submitted</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="hakiBody">
+                <tr>
+                  <td
+                    colspan="8"
+                    style="text-align: center; color: var(--muted)"
+                  >
+                    Loading…
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <div class="modal-backdrop" id="restoreModal">
+      <div class="modal">
+        <h3>Restore Database</h3>
+        <p class="sub">
+          This will execute the uploaded <code>.sql</code> file against the live
+          database.
+          <strong style="color: var(--danger)"
+            >Existing data may be overwritten.</strong
+          >
+        </p>
+        <div class="alert error" id="restoreAlert"></div>
+        <div class="alert success" id="restoreOk"></div>
+
+        <div class="field">
+          <label>Backup Key *</label>
+          <input
+            type="password"
+            id="backupKey"
+            placeholder="Backup key from config.php"
+          />
+          <div class="hint">
+            Never share this key. It is checked server-side.
+          </div>
+        </div>
+
+        <div class="field">
+          <label>SQL File (.sql, max 50 MB) *</label>
+          <input type="file" id="sqlFile" accept=".sql" />
+        </div>
+
+        <div class="field">
+          <label style="display: flex; gap: 8px; align-items: center">
+            <input type="checkbox" id="confirmOverwrite" style="width: auto" />
+            I understand this will modify the live database
+          </label>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="btn secondary" id="restoreCancel">
+            Cancel
+          </button>
+          <button type="button" class="btn danger" id="restoreSubmit">
+            Restore
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      if (!API.token()) location.href = "login.html";
+
+      /* ---------- helpers ---------- */
+      function escapeHtml(s) {
+        return String(s ?? "").replace(
+          /[&<>"']/g,
+          (m) =>
+            ({
+              "&": "&amp;",
+              "<": "&lt;",
+              ">": "&gt;",
+              '"': "&quot;",
+              "'": "&#39;",
+            })[m],
+        );
+      }
+      function rupiah(n) {
+        return "Rp " + Number(n || 0).toLocaleString("id-ID");
+      }
+
+      /* ---------- tab switching ---------- */
+      document.querySelectorAll(".tab").forEach((tab) => {
+        tab.addEventListener("click", () => {
+          document
+            .querySelectorAll(".tab")
+            .forEach((t) => t.classList.remove("active"));
+          document
+            .querySelectorAll(".tab-panel")
+            .forEach((p) => p.classList.remove("active"));
+          tab.classList.add("active");
+          document
+            .getElementById("panel-" + tab.dataset.tab)
+            .classList.add("active");
+        });
+      });
+
+      /* ---------- load pending joins ---------- */
+      async function loadBooks() {
+        try {
+          const titles = await API.get("/books");
+          const rows = [];
+          for (const b of titles.items) {
+            // admin list includes all books; we need per-book joins
+            try {
+              const joins = await API.get("/books/" + b.id);
+              (joins.item.collaborators || []).forEach((c) => {
+                rows.push({
+                  title: b.title,
+                  book_id: b.id,
+                  join_id: c.id,
+                  user: c.full_name,
+                  campus: c.campus_name,
+                  amount: c.amount,
+                  status: c.status,
+                  created_at: c.created_at,
+                });
+              });
+            } catch (_) {
+              /* ignore */
+            }
+          }
+          // Show pending first
+          rows.sort((a, b) => (a.status === "pending" ? -1 : 1));
+          renderRows("booksBody", rows, "book");
+          document.getElementById("countBooks").textContent = rows.filter(
+            (r) => r.status === "pending",
+          ).length;
+        } catch (err) {
+          document.getElementById("booksBody").innerHTML =
+            '<tr><td colspan="8" style="text-align:center;color:var(--danger);">Failed to load.</td></tr>';
+        }
+      }
+
+      async function loadHaki() {
+        try {
+          const titles = await API.get("/haki");
+          const rows = [];
+          for (const h of titles.items) {
+            try {
+              const joins = await API.get("/haki/" + h.id);
+              (joins.item.collaborators || []).forEach((c) => {
+                rows.push({
+                  title: h.title,
+                  haki_id: h.id,
+                  join_id: c.id,
+                  user: c.full_name,
+                  campus: c.campus_name,
+                  amount: c.amount,
+                  status: c.status,
+                  created_at: c.created_at,
+                });
+              });
+            } catch (_) {
+              /* ignore */
+            }
+          }
+          rows.sort((a, b) => (a.status === "pending" ? -1 : 1));
+          renderRows("hakiBody", rows, "haki");
+          document.getElementById("countHaki").textContent = rows.filter(
+            (r) => r.status === "pending",
+          ).length;
+        } catch (err) {
+          document.getElementById("hakiBody").innerHTML =
+            '<tr><td colspan="8" style="text-align:center;color:var(--danger);">Failed to load.</td></tr>';
+        }
+      }
+
+      function renderRows(tbodyId, rows, kind) {
+        const tbody = document.getElementById(tbodyId);
+        if (!rows.length) {
+          tbody.innerHTML =
+            '<tr><td colspan="8" style="text-align:center;color:var(--muted);">No join requests.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = rows
+          .map(
+            (r) => `
+        <tr>
+          <td>${escapeHtml(r.title)}</td>
+          <td>${escapeHtml(r.user)}</td>
+          <td>${escapeHtml(r.campus || "—")}</td>
+          <td class="amount">${rupiah(r.amount)}</td>
+          <td>${escapeHtml(r.payment_ref || "—")}</td>
+          <td>${new Date(r.created_at).toLocaleDateString()}</td>
+          <td><span class="badge ${r.status}">${r.status}</span></td>
+          <td>
+            ${
+              r.status === "pending"
+                ? `
+              <button class="btn sm" data-approve="${r.join_id}" data-kind="${kind}">Approve</button>
+              <button class="btn sm danger" data-reject="${r.join_id}" data-kind="${kind}">Reject</button>
+            `
+                : `<span class="review-note">—</span>`
+            }
+          </td>
+        </tr>
+      `,
+          )
+          .join("");
+
+        tbody
+          .querySelectorAll("[data-approve]")
+          .forEach((btn) =>
+            btn.addEventListener("click", () =>
+              review(btn.dataset.kind, btn.dataset.approve, "approved"),
+            ),
+          );
+        tbody
+          .querySelectorAll("[data-reject]")
+          .forEach((btn) =>
+            btn.addEventListener("click", () =>
+              review(btn.dataset.kind, btn.dataset.reject, "rejected"),
+            ),
+          );
+      }
+
+      async function review(kind, joinId, status) {
+        const note = prompt(
+          status === "approved"
+            ? "Approval note (optional — user will see this):"
+            : "Rejection reason (optional):",
+          "",
+        );
+        if (note === null) return;
+
+        const endpoint =
+          (kind === "book" ? "/books/joins/" : "/haki/joins/") + joinId;
+        try {
+          await API.put(endpoint, { status, review_note: note.trim() });
+          if (kind === "book") await loadBooks();
+          else await loadHaki();
+        } catch (err) {
+          alert(err.message);
+        }
+      }
+
+      /* ---------- boot ---------- */
+      (async () => {
+        const user = window.CURRENT_USER || (await API.get("/auth/me"))?.user;
+        if (!user || user.role !== "admin") return;
+
+        await Promise.all([loadBooks(), loadHaki()]);
+      })();
+
+      /* ---------- Backup / Restore ---------- */
+      document
+        .getElementById("btnBackup")
+        .addEventListener("click", async () => {
+          const key = prompt("Enter backup key (from config.php):");
+          if (!key) return;
+          try {
+            const res = await fetch(API.base + "/backup/export", {
+              method: "GET",
+              headers: {
+                Authorization: "Bearer " + API.token(),
+                "X-Backup-Key": key,
+              },
+            });
+            if (res.status === 401 || res.status === 403) {
+              throw new Error("Unauthorized — check your backup key.");
+            }
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({}));
+              throw new Error(
+                err.error || "Backup failed (" + res.status + ")",
+              );
+            }
+
+            // Stream download
+            const blob = await res.blob();
+            const cd = res.headers.get("Content-Disposition") || "";
+            const m = cd.match(/filename="([^"]+)"/);
+            const filename = m ? m[1] : "collab_backup.sql";
+
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+          } catch (err) {
+            alert("Backup error: " + err.message);
+          }
+        });
+
+      const restoreModal = document.getElementById("restoreModal");
+      const restoreAlert = document.getElementById("restoreAlert");
+      const restoreOk = document.getElementById("restoreOk");
+
+      document.getElementById("btnRestore").addEventListener("click", () => {
+        document.getElementById("backupKey").value = "";
+        document.getElementById("sqlFile").value = "";
+        document.getElementById("confirmOverwrite").checked = false;
+        restoreAlert.classList.remove("show");
+        restoreOk.classList.remove("show");
+        restoreModal.classList.add("show");
+      });
+
+      document
+        .getElementById("restoreCancel")
+        .addEventListener("click", () => restoreModal.classList.remove("show"));
+
+      document
+        .getElementById("restoreSubmit")
+        .addEventListener("click", async () => {
+          restoreAlert.classList.remove("show");
+          restoreOk.classList.remove("show");
+
+          const key = document.getElementById("backupKey").value.trim();
+          const fileEl = document.getElementById("sqlFile");
+          const file = fileEl.files[0];
+          const confirm = document.getElementById("confirmOverwrite").checked;
+
+          if (!key) return showRestoreError("Backup key is required.");
+          if (!file) return showRestoreError("Choose a .sql file first.");
+          if (!confirm)
+            return showRestoreError("Tick the confirmation checkbox.");
+
+          if (file.size > 50 * 1024 * 1024) {
+            return showRestoreError("File too large (max 50 MB).");
+          }
+
+          const fd = new FormData();
+          fd.append("sql_file", file);
+
+          try {
+            const res = await fetch(API.base + "/backup/import", {
+              method: "POST",
+              headers: {
+                Authorization: "Bearer " + API.token(),
+                "X-Backup-Key": key,
+                // NOTE: do NOT set Content-Type — browser sets multipart boundary
+              },
+              body: fd,
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok)
+              throw new Error(
+                data.error || "Restore failed (" + res.status + ")",
+              );
+
+            restoreOk.textContent =
+              "Restored " +
+              data.statements +
+              " statements from " +
+              data.filename +
+              ".";
+            restoreOk.classList.add("show");
+            setTimeout(() => restoreModal.classList.remove("show"), 1200);
+          } catch (err) {
+            showRestoreError(err.message);
+          }
+        });
+
+      function showRestoreError(msg) {
+        restoreAlert.textContent = msg;
+        restoreAlert.classList.add("show");
+      }
+    </script>
+  </body>
+</html>

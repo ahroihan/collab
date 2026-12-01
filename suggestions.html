@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Suggestions — WCollab</title>
+    <link rel="icon" href="assets/img/logo.png" type="image/x-icon" />
+    <link rel="stylesheet" href="assets/css/style.css" />
+    <style>
+      .two-col {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 24px;
+      }
+      @media (max-width: 900px) {
+        .two-col {
+          grid-template-columns: 1fr;
+        }
+      }
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 24px;
+      }
+      .panel h3 {
+        margin-top: 0;
+      }
+      .suggestion-item {
+        background: var(--panel-2);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 14px;
+        margin-bottom: 12px;
+      }
+      .suggestion-item h4 {
+        margin: 0 0 6px;
+        font-size: 15px;
+      }
+      .suggestion-item .meta {
+        color: var(--muted);
+        font-size: 12px;
+        margin-bottom: 8px;
+      }
+      .suggestion-item .concept {
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.5;
+        white-space: pre-wrap;
+      }
+      .suggestion-item .admin-note {
+        margin-top: 10px;
+        padding: 8px 10px;
+        background: rgba(59, 130, 246, 0.1);
+        border-left: 3px solid var(--primary);
+        color: var(--text);
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="layout">
+      <aside class="sidebar"></aside>
+
+      <main class="main">
+        <h2>Title Suggestions</h2>
+        <p class="sub">
+          Propose a book or HAKI concept to the admin. Approved concepts become
+          new titles you can join.
+        </p>
+
+        <div class="two-col">
+          <!-- LEFT: Submit form -->
+          <div class="panel">
+            <h3>Submit a Concept</h3>
+            <div class="alert error" id="formAlert"></div>
+            <div class="alert success" id="formOk"></div>
+
+            <form id="suggestForm">
+              <div class="field">
+                <label>Type *</label>
+                <select id="kind" required>
+                  <option value="book">Book</option>
+                  <option value="haki">HAKI</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label>Proposed Title *</label>
+                <input
+                  id="proposed_title"
+                  maxlength="200"
+                  required
+                  minlength="3"
+                />
+              </div>
+
+              <div class="field">
+                <label>Concept *</label>
+                <textarea
+                  id="concept"
+                  maxlength="4000"
+                  required
+                  minlength="20"
+                  placeholder="Describe the idea, target audience, scope, why it fits the platform…"
+                ></textarea>
+                <div class="hint">Minimum 20 characters.</div>
+              </div>
+
+              <div class="field">
+                <label>Expected Join Fee (IDR)</label>
+                <input
+                  type="number"
+                  id="expected_fee"
+                  min="0"
+                  step="1000"
+                  value="0"
+                />
+                <div class="hint">
+                  Suggested minimum fee — final decision is admin's.
+                </div>
+              </div>
+
+              <button
+                class="btn"
+                type="submit"
+                style="width: 100%; justify-content: center"
+              >
+                Submit to Admin
+              </button>
+            </form>
+          </div>
+
+          <!-- RIGHT: My suggestions -->
+          <div class="panel">
+            <h3 id="listTitle">My Suggestions</h3>
+            <div id="listBody">
+              <div style="color: var(--muted)">Loading…</div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <script src="assets/js/config.js"></script>
+    <script src="assets/js/api.js"></script>
+    <script src="assets/js/sidebar.js"></script>
+    <script>
+      if (!API.token()) location.href = "login.html";
+
+      const form = document.getElementById("suggestForm");
+      const formAlert = document.getElementById("formAlert");
+      const formOk = document.getElementById("formOk");
+      const listBody = document.getElementById("listBody");
+      const listTitle = document.getElementById("listTitle");
+
+      let me = null;
+
+      function escapeHtml(s) {
+        return String(s ?? "").replace(
+          /[&<>"']/g,
+          (m) =>
+            ({
+              "&": "&amp;",
+              "<": "&lt;",
+              ">": "&gt;",
+              '"': "&quot;",
+              "'": "&#39;",
+            })[m],
+        );
+      }
+      function rupiah(n) {
+        return "Rp " + Number(n || 0).toLocaleString("id-ID");
+      }
+
+      async function init() {
+        try {
+          const r = await API.get("/auth/me");
+          me = r.user;
+          if (me.role === "admin") {
+            listTitle.textContent = "All Suggestions (Admin)";
+          }
+          await loadList();
+        } catch (err) {
+          if (err.message === "Unauthorized") location.href = "login.html";
+        }
+      }
+
+      /* ---------- submit form ---------- */
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        formAlert.classList.remove("show");
+        formOk.classList.remove("show");
+
+        const payload = {
+          kind: document.getElementById("kind").value,
+          proposed_title: document
+            .getElementById("proposed_title")
+            .value.trim(),
+          concept: document.getElementById("concept").value.trim(),
+          expected_fee: parseFloat(
+            document.getElementById("expected_fee").value || "0",
+          ),
+        };
+
+        try {
+          await API.post("/suggestions", payload);
+          form.reset();
+          document.getElementById("expected_fee").value = 0;
+          formOk.textContent =
+            "Suggestion submitted — waiting for admin review.";
+          formOk.classList.add("show");
+          await loadList();
+        } catch (err) {
+          formAlert.textContent = err.message;
+          formAlert.classList.add("show");
+        }
+      });
+
+      /* ---------- list suggestions ---------- */
+      async function loadList() {
+        try {
+          const data = await API.get("/suggestions");
+          renderList(data.items);
+        } catch (err) {
+          listBody.innerHTML =
+            '<div style="color:var(--muted);">Failed to load suggestions.</div>';
+        }
+      }
+
+      function renderList(items) {
+        if (!items.length) {
+          listBody.innerHTML =
+            '<div style="color:var(--muted);">No suggestions yet.</div>';
+          return;
+        }
+
+        const isAdmin = me.role === "admin";
+
+        listBody.innerHTML = items
+          .map(
+            (s) => `
+        <div class="suggestion-item">
+          <div class="row between" style="margin-bottom:6px;">
+            <h4>${escapeHtml(s.proposed_title)}</h4>
+            <span class="badge ${s.status}">${s.status}</span>
+          </div>
+          <div class="meta">
+            ${s.kind === "book" ? "📖 Book" : "⚖️ HAKI"} ·
+            Fee: ${rupiah(s.expected_fee)}
+            ${isAdmin && s.user_name ? " · by " + escapeHtml(s.user_name) : ""}
+            · ${new Date(s.created_at).toLocaleDateString()}
+          </div>
+          <div class="concept">${escapeHtml(s.concept)}</div>
+          ${s.admin_note ? `<div class="admin-note"><strong>Admin:</strong> ${escapeHtml(s.admin_note)}</div>` : ""}
+          ${
+            isAdmin && s.status === "pending"
+              ? `<div class="row" style="margin-top:10px;gap:8px;">
+                 <button class="btn sm" data-accept="${s.id}">Approve</button>
+                 <button class="btn sm danger" data-reject="${s.id}">Reject</button>
+               </div>`
+              : ""
+          }
+        </div>
+      `,
+          )
+          .join("");
+
+        listBody
+          .querySelectorAll("[data-accept]")
+          .forEach((btn) =>
+            btn.addEventListener("click", () =>
+              review(btn.dataset.accept, "accepted"),
+            ),
+          );
+        listBody
+          .querySelectorAll("[data-reject]")
+          .forEach((btn) =>
+            btn.addEventListener("click", () =>
+              review(btn.dataset.reject, "rejected"),
+            ),
+          );
+      }
+
+      /* ---------- admin review ---------- */
+      async function review(id, status) {
+        const note = prompt(
+          status === "accepted"
+            ? "Optional note for the user (approval):"
+            : "Reason for rejection (optional):",
+          "",
+        );
+        if (note === null) return; // user cancelled
+
+        try {
+          await API.put("/suggestions/" + id, {
+            status: status,
+            admin_note: note.trim(),
+          });
+          await loadList();
+        } catch (err) {
+          alert(err.message);
+        }
+      }
+
+      init();
+    </script>
+  </body>
+</html>

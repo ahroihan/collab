@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dashboard — WCollab</title>
+    <link rel="icon" href="assets/img/logo.png" type="image/x-icon" />
+    <link rel="stylesheet" href="assets/css/style.css" />
+  </head>
+  <body>
+    <div class="layout">
+      <!-- Sidebar navigation -->
+      <aside class="sidebar"></aside>
+
+      <main class="main">
+        <h2>Dashboard</h2>
+        <p class="sub" id="welcome">Welcome back</p>
+
+        <!-- Statistics overview -->
+        <div class="cards">
+          <div class="card">
+            <div class="label">Available Titles</div>
+            <div class="value" id="statTitles">–</div>
+          </div>
+          <div class="card">
+            <div class="label">My Joined Books</div>
+            <div class="value" id="statJoinedBooks">–</div>
+          </div>
+          <div class="card">
+            <div class="label">My Joined HAKI</div>
+            <div class="value" id="statJoinedHaki">–</div>
+          </div>
+          <div class="card">
+            <div class="label">Pending Approvals</div>
+            <div class="value" id="statPending">–</div>
+          </div>
+        </div>
+
+        <h3>Recent Books</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Title</th>
+                <th>Author</th>
+                <th>Status</th>
+                <th>Created</th>
+              </tr>
+            </thead>
+            <tbody id="recentBooks">
+              <tr>
+                <td colspan="4" style="text-align: center; color: var(--muted)">
+                  Loading…
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+
+    <script src="assets/js/config.js"></script>
+    <script src="assets/js/api.js"></script>
+    <script src="assets/js/sidebar.js"></script>
+    <script>
+      // Guard: require token
+      // if (!API.token()) location.href = "login.html";
+
+      async function loadDashboard() {
+        function setText(id, value) {
+          const el = document.getElementById(id);
+          if (!el) {
+            console.warn(
+              `[loadDashboard] Elemen id="${id}" tidak ditemukan di HTML.`,
+            );
+            return;
+          }
+          el.textContent = value;
+        }
+
+        try {
+          const me = await API.get("/auth/me");
+          const user = me?.user || me?.data?.user || me;
+          setText("welcome", "Welcome back, " + (user?.full_name || "User"));
+
+          const [books, haki] = await Promise.all([
+            API.get("/books"),
+            API.get("/haki"),
+          ]);
+
+          const bookList = Array.isArray(books)
+            ? books
+            : books?.items || books?.data?.items || [];
+          const hakiList = Array.isArray(haki)
+            ? haki
+            : haki?.items || haki?.data?.items || [];
+
+          setText("statBooks", bookList.length);
+          setText(
+            "statPublished",
+            bookList.filter((b) => b.status === "published").length,
+          );
+          setText("statHaki", hakiList.length);
+          setText(
+            "statGranted",
+            hakiList.filter((h) => h.status === "granted").length,
+          );
+
+          const recent = bookList.slice(0, 5);
+          const tbody = document.getElementById("recentBooks");
+          if (tbody) {
+            if (!recent.length) {
+              tbody.innerHTML =
+                '<tr><td colspan="4" style="text-align:center;color:var(--muted);">No books yet — create one from the Books page.</td></tr>';
+            } else {
+              tbody.innerHTML = recent
+                .map(
+                  (b) => `
+                <tr>
+                  <td>${escapeHtml(b.title)}</td>
+                  <td>${escapeHtml(b.author || b.owner_name || "—")}</td>
+                  <td><span class="badge ${escapeHtml(b.status)}">${escapeHtml(b.status)}</span></td>
+                  <td>${b.created_at ? new Date(b.created_at).toLocaleDateString() : "—"}</td>
+                </tr>
+              `,
+                )
+                .join("");
+            }
+          }
+        } catch (err) {
+          console.error(err);
+        }
+      }
+
+      // Simple XSS-safe escaper
+      function escapeHtml(s) {
+        return String(s ?? "").replace(
+          /[&<>"']/g,
+          (m) =>
+            ({
+              "&": "&amp;",
+              "<": "&lt;",
+              ">": "&gt;",
+              '"': "&quot;",
+              "'": "&#39;",
+            })[m],
+        );
+      }
+
+      loadDashboard();
+    </script>
+  </body>
+</html>

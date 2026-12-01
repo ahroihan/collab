@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Books — WCollab</title>
+    <link rel="icon" href="assets/img/logo.png" type="image/x-icon" />
+    <link rel="stylesheet" href="assets/css/style.css" />
+    <style>
+      .title-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+        gap: 18px;
+      }
+      .title-card {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+      }
+      .title-card h3 {
+        margin: 0 0 6px;
+      }
+      .title-card .meta {
+        color: var(--muted);
+        font-size: 13px;
+        margin-bottom: 10px;
+      }
+      .title-card .synopsis {
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.6;
+        margin-bottom: 14px;
+        flex: 1;
+      }
+      .title-card .fee {
+        font-size: 20px;
+        font-weight: 700;
+        color: var(--success);
+        margin-bottom: 4px;
+      }
+      .title-card .fee-label {
+        font-size: 11px;
+        text-transform: uppercase;
+        color: var(--muted);
+        letter-spacing: 0.6px;
+      }
+      .title-card .actions {
+        margin-top: 14px;
+        display: flex;
+        gap: 8px;
+      }
+      .collab-list {
+        margin-top: 10px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="layout">
+      <aside class="sidebar"></aside>
+
+      <main class="main">
+        <div class="row between">
+          <div>
+            <h2>Books</h2>
+            <p class="sub">
+              Admin-curated titles — join by paying the minimum fee
+            </p>
+          </div>
+          <button class="btn" id="addBtn" style="display: none">
+            + New Title (Admin)
+          </button>
+        </div>
+
+        <div class="title-grid" id="grid">
+          <div style="color: var(--muted)">Loading…</div>
+        </div>
+      </main>
+    </div>
+
+    <!-- Modal: Admin create/edit title -->
+    <div class="modal-backdrop" id="adminModal">
+      <div class="modal">
+        <h3 id="adminModalTitle">New Title</h3>
+        <div class="alert error" id="adminAlert"></div>
+        <form id="adminForm">
+          <input type="hidden" id="bookId" />
+          <div class="field">
+            <label>Title *</label><input id="title" required />
+          </div>
+          <div class="grid-2">
+            <div class="field"><label>Author</label><input id="author" /></div>
+            <div class="field"><label>ISBN</label><input id="isbn" /></div>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label>Category</label><input id="category" />
+            </div>
+            <div class="field">
+              <label>Status</label>
+              <select id="status">
+                <option value="draft">Draft</option>
+                <option value="review">Review</option>
+                <option value="published">Published</option>
+                <option value="closed">Closed</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label>Synopsis</label><textarea id="synopsis"></textarea>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>Minimum Join Fee (IDR) *</label>
+              <input
+                type="number"
+                id="join_fee"
+                min="0"
+                step="1000"
+                value="0"
+                required
+              />
+              <div class="hint">
+                Users must pay at least this amount to join.
+              </div>
+            </div>
+            <div class="field">
+              <label>Slot Capacity</label>
+              <input
+                type="number"
+                id="slot_capacity"
+                min="0"
+                step="1"
+                value="0"
+              />
+              <div class="hint">0 = unlimited collaborators.</div>
+            </div>
+          </div>
+          <div class="field">
+            <label style="display: flex; gap: 8px; align-items: center">
+              <input
+                type="checkbox"
+                id="join_open"
+                checked
+                style="width: auto"
+              />
+              Accepting new joiners
+            </label>
+          </div>
+          <div class="field">
+            <label style="display: flex; gap: 8px; align-items: center">
+              <input
+                type="checkbox"
+                id="is_public"
+                checked
+                style="width: auto"
+              />
+              Publicly visible
+            </label>
+          </div>
+
+          <div class="actions">
+            <button type="button" class="btn secondary" id="adminCancel">
+              Cancel
+            </button>
+            <button type="submit" class="btn">Save</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Modal: User join -->
+    <div class="modal-backdrop" id="joinModal">
+      <div class="modal">
+        <h3>Join Title</h3>
+        <p class="sub" id="joinTitleName"></p>
+        <div class="alert error" id="joinAlert"></div>
+        <form id="joinForm">
+          <div class="field">
+            <label>Amount to Pay (IDR) *</label>
+            <input
+              type="number"
+              id="join_amount"
+              min="0"
+              step="1000"
+              required
+            />
+            <div class="hint" id="joinMinHint"></div>
+          </div>
+          <div class="field">
+            <label>Payment Reference / Transfer Note *</label>
+            <input
+              id="join_ref"
+              required
+              placeholder="e.g. BCA transfer 883921, 2026-02-14"
+            />
+          </div>
+          <div class="field">
+            <label>Proof URL (optional)</label>
+            <input id="join_proof" placeholder="https://…" />
+          </div>
+          <div class="field">
+            <label>Message to Admin (optional)</label>
+            <textarea id="join_message"></textarea>
+          </div>
+          <div class="actions">
+            <button type="button" class="btn secondary" id="joinCancel">
+              Cancel
+            </button>
+            <button type="submit" class="btn">Submit Join Request</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <script src="assets/js/config.js"></script>
+    <script src="assets/js/api.js"></script>
+    <script src="assets/js/sidebar.js"></script>
+    <script>
+      if (!API.token()) location.href = "login.html";
+
+      let allBooks = [];
+      let me = null;
+      let currentJoinBook = null;
+
+      function escapeHtml(s) {
+        return String(s ?? "").replace(
+          /[&<>"']/g,
+          (m) =>
+            ({
+              "&": "&amp;",
+              "<": "&lt;",
+              ">": "&gt;",
+              '"': "&quot;",
+              "'": "&#39;",
+            })[m],
+        );
+      }
+      function rupiah(n) {
+        return "Rp " + Number(n || 0).toLocaleString("id-ID");
+      }
+
+      async function init() {
+        const r = await API.get("/auth/me");
+        me = r.user;
+        if (me.role === "admin")
+          document.getElementById("addBtn").style.display = "";
+        await load();
+      }
+
+      async function load() {
+        const data = await API.get("/books");
+        allBooks = data.items;
+        render();
+      }
+
+      async function render() {
+        const grid = document.getElementById("grid");
+        if (!allBooks.length) {
+          grid.innerHTML =
+            '<div style="color:var(--muted);">No titles available yet.</div>';
+          return;
+        }
+        grid.innerHTML = allBooks
+          .map((b) => {
+            const isAdmin = me?.role === "admin";
+            const canJoin =
+              isAdmin ||
+              (Number(b.join_open ?? 1) === 1 && b.status !== "closed");
+
+            const joinBtn = canJoin
+              ? `<button class="btn sm success" data-join="${b.id}">Join</button>`
+              : `<button class="btn sm secondary" disabled>Closed</button>`;
+
+            const adminBtns = isAdmin
+              ? `<button class="btn sm secondary" data-edit="${b.id}">Edit</button>
+         <button class="btn sm danger" data-del="${b.id}">Delete</button>`
+              : "";
+
+            return `
+              <div class="title-card">
+                <div class="row between" style="margin-bottom:0;">
+                  <h3>${escapeHtml(b.title)}</h3>
+                  <span class="badge ${escapeHtml(b.status)}">${escapeHtml(b.status)}</span>
+                </div>
+                <div class="meta">
+                  ${escapeHtml(b.author || "—")} ·
+                  ${escapeHtml(b.category || "uncategorized")} ·
+                  ${b.collaborator_count || 0} collaborator${b.collaborator_count == 1 ? "" : "s"}
+                </div>
+                <div class="synopsis">${escapeHtml(b.synopsis || "No synopsis.")}</div>
+                <div class="fee">${rupiah(b.join_fee)}</div>
+                <div class="fee-label">minimum join fee</div>
+                <div class="actions">
+                  <button class="btn sm" data-view="${b.id}">View</button>
+                  ${joinBtn}
+                  ${adminBtns}
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+
+        grid
+          .querySelectorAll("[data-view]")
+          .forEach((el) =>
+            el.addEventListener("click", () => viewBook(el.dataset.view)),
+          );
+        grid
+          .querySelectorAll("[data-edit]")
+          .forEach((el) =>
+            el.addEventListener("click", () => openAdminEdit(el.dataset.edit)),
+          );
+        grid
+          .querySelectorAll("[data-del]")
+          .forEach((el) =>
+            el.addEventListener("click", () => removeBook(el.dataset.del)),
+          );
+        grid
+          .querySelectorAll("[data-join]")
+          .forEach((el) =>
+            el.addEventListener("click", () => openJoin(el.dataset.join)),
+          );
+      }
+
+      /* -------- Admin CRUD -------- */
+      const adminModal = document.getElementById("adminModal");
+      document
+        .getElementById("addBtn")
+        .addEventListener("click", () => openAdminCreate());
+      document
+        .getElementById("adminCancel")
+        .addEventListener("click", () => adminModal.classList.remove("show"));
+
+      function openAdminCreate() {
+        document.getElementById("adminModalTitle").textContent = "New Title";
+        document.getElementById("adminForm").reset();
+        document.getElementById("bookId").value = "";
+        document.getElementById("join_fee").value = 0;
+        document.getElementById("slot_capacity").value = 0;
+        document.getElementById("join_open").checked = true;
+        document.getElementById("is_public").checked = true;
+        document.getElementById("adminAlert").classList.remove("show");
+        adminModal.classList.add("show");
+      }
+
+      function openAdminEdit(id) {
+        const b = allBooks.find((x) => String(x.id) === String(id));
+        if (!b) return;
+        document.getElementById("adminModalTitle").textContent = "Edit Title";
+        document.getElementById("bookId").value = b.id;
+        document.getElementById("title").value = b.title;
+        document.getElementById("author").value = b.author || "";
+        document.getElementById("isbn").value = b.isbn || "";
+        document.getElementById("category").value = b.category || "";
+        document.getElementById("synopsis").value = b.synopsis || "";
+        document.getElementById("status").value = b.status;
+        document.getElementById("join_fee").value = b.join_fee;
+        document.getElementById("slot_capacity").value = b.slot_capacity;
+        document.getElementById("join_open").checked = !!Number(b.join_open);
+        document.getElementById("is_public").checked = !!Number(b.is_public);
+        document.getElementById("adminAlert").classList.remove("show");
+        adminModal.classList.add("show");
+      }
+
+      document
+        .getElementById("adminForm")
+        .addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const id = document.getElementById("bookId").value;
+          const payload = {
+            title: document.getElementById("title").value.trim(),
+            author: document.getElementById("author").value.trim(),
+            isbn: document.getElementById("isbn").value.trim(),
+            category: document.getElementById("category").value.trim(),
+            synopsis: document.getElementById("synopsis").value.trim(),
+            status: document.getElementById("status").value,
+            join_fee: parseFloat(
+              document.getElementById("join_fee").value || "0",
+            ),
+            slot_capacity: parseInt(
+              document.getElementById("slot_capacity").value || "0",
+              10,
+            ),
+            join_open: document.getElementById("join_open").checked,
+            is_public: document.getElementById("is_public").checked,
+          };
+          try {
+            if (id) await API.put("/books/" + id, payload);
+            else await API.post("/books", payload);
+            adminModal.classList.remove("show");
+            await load();
+          } catch (err) {
+            document.getElementById("adminAlert").textContent = err.message;
+            document.getElementById("adminAlert").classList.add("show");
+          }
+        });
+
+      async function removeBook(id) {
+        if (!confirm("Delete this title? All joiners will be detached."))
+          return;
+        try {
+          await API.delete("/books/" + id);
+          await load();
+        } catch (err) {
+          alert(err.message);
+        }
+      }
+
+      /* -------- User join -------- */
+      const joinModal = document.getElementById("joinModal");
+      document
+        .getElementById("joinCancel")
+        .addEventListener("click", () => joinModal.classList.remove("show"));
+
+      function openJoin(id) {
+        currentJoinBook = allBooks.find((x) => String(x.id) === String(id));
+        if (!currentJoinBook) return;
+        document.getElementById("joinTitleName").textContent =
+          currentJoinBook.title;
+        document.getElementById("joinForm").reset();
+        document.getElementById("join_amount").value = currentJoinBook.join_fee;
+        document.getElementById("join_amount").min = currentJoinBook.join_fee;
+        document.getElementById("joinMinHint").textContent =
+          "Minimum: " + rupiah(currentJoinBook.join_fee);
+        document.getElementById("joinAlert").classList.remove("show");
+        joinModal.classList.add("show");
+      }
+
+      document
+        .getElementById("joinForm")
+        .addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const payload = {
+            amount: parseFloat(
+              document.getElementById("join_amount").value || "0",
+            ),
+            payment_ref: document.getElementById("join_ref").value.trim(),
+            payment_proof_url: document
+              .getElementById("join_proof")
+              .value.trim(),
+            message: document.getElementById("join_message").value.trim(),
+          };
+          try {
+            await API.post("/books/" + currentJoinBook.id + "/join", payload);
+            joinModal.classList.remove("show");
+            alert("Join request submitted — waiting for admin approval.");
+            await load();
+          } catch (err) {
+            document.getElementById("joinAlert").textContent = err.message;
+            document.getElementById("joinAlert").classList.add("show");
+          }
+        });
+
+      /* -------- Public view with collaborators -------- */
+      async function viewBook(id) {
+        const data = await API.get("/books/" + id);
+        const b = data.item;
+        const list =
+          (b.collaborators || [])
+            .map(
+              (c) => `
+        <tr>
+          <td>${escapeHtml(c.full_name)}</td>
+          <td>${escapeHtml(c.campus_name || "—")}</td>
+          <td>${escapeHtml(c.study_program || "—")}</td>
+          <td><span class="badge ${c.status}">${c.status}</span></td>
+        </tr>
+      `,
+            )
+            .join("") ||
+          '<tr><td colspan="4" style="text-align:center;color:var(--muted);">No collaborators yet.</td></tr>';
+
+        const html = `
+        <div class="modal-backdrop show" id="viewModal">
+          <div class="modal" style="max-width:800px;">
+            <h3>${escapeHtml(b.title)}</h3>
+            <p class="sub">${escapeHtml(b.author || "—")} · ${escapeHtml(b.category || "—")}</p>
+            <p style="color:var(--muted);line-height:1.6;">${escapeHtml(b.synopsis || "")}</p>
+            <div class="cards" style="margin:16px 0;">
+              <div class="card"><div class="label">Min Fee</div><div class="value" style="font-size:20px;">${rupiah(b.join_fee)}</div></div>
+              <div class="card"><div class="label">Collaborators</div><div class="value" style="font-size:20px;">${b.collaborators.length}</div></div>
+              <div class="card"><div class="label">Status</div><div class="value" style="font-size:20px;">${b.status}</div></div>
+            </div>
+            <h4>Collaborators</h4>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Name</th><th>Campus</th><th>Program</th><th>Status</th></tr></thead>
+                <tbody>${list}</tbody>
+              </table>
+            </div>
+            <div class="actions"><button class="btn secondary" onclick="document.getElementById('viewModal').remove()">Close</button></div>
+          </div>
+        </div>
+      `;
+        document.body.insertAdjacentHTML("beforeend", html);
+      }
+
+      init();
+    </script>
+  </body>
+</html>

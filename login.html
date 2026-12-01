@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Sign In — WCollab</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="assets/img/logo.png" type="image/x-icon" />
+    <link rel="stylesheet" href="assets/css/style.css" />
+    <style>
+      .challenge {
+        background: var(--panel-2);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 14px;
+        margin: 16px 0 6px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .challenge .q b {
+        color: var(--primary);
+        font-size: 17px;
+      }
+      .challenge input {
+        width: 90px;
+        padding: 8px 10px;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        color: var(--text);
+        border-radius: 8px;
+        text-align: center;
+      }
+      .challenge .refresh {
+        background: transparent;
+        border: 1px solid var(--border);
+        color: var(--muted);
+        padding: 5px 10px;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="auth-wrap">
+      <div class="auth-card">
+        <h2>Sign In</h2>
+        <p class="sub">Book Collaboration &amp; IP Rights</p>
+
+        <div class="alert error" id="alert"></div>
+
+        <form id="loginForm">
+          <div class="field">
+            <label>Email</label>
+            <input type="email" id="email" required autocomplete="email" />
+          </div>
+          <div class="field">
+            <label>Password</label>
+            <input
+              type="password"
+              id="password"
+              required
+              autocomplete="current-password"
+            />
+          </div>
+
+          <div class="challenge">
+            <span class="q">Solve: <b id="chQuestion">—</b> =</span>
+            <input
+              id="chAnswer"
+              inputmode="numeric"
+              required
+              autocomplete="off"
+            />
+            <button type="button" class="refresh" id="chRefresh">↻ New</button>
+          </div>
+
+          <button
+            class="btn"
+            type="submit"
+            style="width: 100%; justify-content: center; margin-top: 12px"
+          >
+            Sign In
+          </button>
+          <a
+            href="index.html"
+            class="btn secondary"
+            type="button"
+            style="width: 100%; justify-content: center; margin-top: 12px"
+            >Home</a
+          >
+        </form>
+
+        <div class="auth-footer">
+          No account? <a href="register.html">Register</a>
+        </div>
+      </div>
+    </div>
+
+    <script src="assets/js/config.js"></script>
+    <script src="assets/js/api.js"></script>
+    <script>
+      if (API.token()) location.href = "index.html";
+
+      const form = document.getElementById("loginForm");
+      const alertBox = document.getElementById("alert");
+      const chQuestion = document.getElementById("chQuestion");
+      const chAnswer = document.getElementById("chAnswer");
+      const chRefresh = document.getElementById("chRefresh");
+      let challengeId = "";
+
+      async function loadChallenge() {
+        chQuestion.textContent = "…";
+        chAnswer.value = "";
+        try {
+          const data = await API.post("/auth/challenge", { purpose: "login" });
+          challengeId = data.challenge_id;
+          chQuestion.textContent = data.question;
+        } catch (err) {
+          chQuestion.textContent = "error";
+        }
+      }
+      chRefresh.addEventListener("click", loadChallenge);
+      loadChallenge();
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        alertBox.classList.remove("show");
+
+        if (!challengeId) {
+          alertBox.textContent = "Verification missing — reload page.";
+          alertBox.classList.add("show");
+          return;
+        }
+        const answer = chAnswer.value.trim();
+        if (answer === "" || isNaN(Number(answer))) {
+          alertBox.textContent = "Please solve the math question.";
+          alertBox.classList.add("show");
+          return;
+        }
+
+        try {
+          const data = await API.post("/auth/login", {
+            email: form.email.value.trim(),
+            password: form.password.value,
+            challenge_id: challengeId,
+            challenge_answer: Number(answer),
+          });
+          API.setToken(data.token);
+          location.href = "index.html";
+        } catch (err) {
+          alertBox.textContent = err.message;
+          alertBox.classList.add("show");
+          loadChallenge(); // challenge is consumed on every attempt
+        }
+      });
+    </script>
+  </body>
+</html>

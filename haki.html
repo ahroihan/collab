@@ -1,0 +1,668 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>IP Rights (HAKI) — WCollab</title>
+    <link rel="icon" href="assets/img/logo.png" type="image/x-icon" />
+    <link rel="stylesheet" href="assets/css/style.css" />
+    <style>
+      .title-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+        gap: 18px;
+      }
+      .title-card {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+      }
+      .title-card h3 {
+        margin: 0 0 6px;
+      }
+      .title-card .meta {
+        color: var(--muted);
+        font-size: 13px;
+        margin-bottom: 10px;
+      }
+      .title-card .notes {
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.6;
+        margin-bottom: 14px;
+        flex: 1;
+      }
+      .title-card .fee {
+        font-size: 20px;
+        font-weight: 700;
+        color: var(--success);
+        margin-bottom: 4px;
+      }
+      .title-card .fee-label {
+        font-size: 11px;
+        text-transform: uppercase;
+        color: var(--muted);
+        letter-spacing: 0.6px;
+      }
+      .title-card .actions {
+        margin-top: 14px;
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="layout">
+      <aside class="sidebar"></aside>
+
+      <main class="main">
+        <div class="row between">
+          <div>
+            <h2>Intellectual Property Rights (HAKI)</h2>
+            <p class="sub">
+              Admin-curated HAKI titles — join by paying the minimum fee
+            </p>
+          </div>
+          <button class="btn" id="addBtn" style="display: none">
+            + New HAKI (Admin)
+          </button>
+        </div>
+
+        <!-- Filters -->
+        <div class="row">
+          <select
+            id="filterType"
+            style="
+              padding: 8px 12px;
+              background: var(--panel);
+              border: 1px solid var(--border);
+              border-radius: 8px;
+              color: var(--text);
+            "
+          >
+            <option value="">All Types</option>
+            <option value="copyright">Copyright</option>
+            <option value="patent">Patent</option>
+            <option value="trademark">Trademark</option>
+            <option value="industrial_design">Industrial Design</option>
+          </select>
+          <select
+            id="filterStatus"
+            style="
+              padding: 8px 12px;
+              background: var(--panel);
+              border: 1px solid var(--border);
+              border-radius: 8px;
+              color: var(--text);
+            "
+          >
+            <option value="">All Statuses</option>
+            <option value="pending">Pending</option>
+            <option value="granted">Granted</option>
+            <option value="rejected">Rejected</option>
+            <option value="expired">Expired</option>
+            <option value="closed">Closed</option>
+          </select>
+        </div>
+
+        <div class="title-grid" id="grid">
+          <div style="color: var(--muted)">Loading…</div>
+        </div>
+      </main>
+    </div>
+
+    <!-- ============ ADMIN MODAL: CREATE / EDIT ============ -->
+    <div class="modal-backdrop" id="adminModal">
+      <div class="modal">
+        <h3 id="adminModalTitle">New HAKI Title</h3>
+        <div class="alert error" id="adminAlert"></div>
+        <form id="adminForm">
+          <input type="hidden" id="hakiId" />
+
+          <div class="field">
+            <label>Title *</label>
+            <input id="title" maxlength="200" required />
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>Type</label>
+              <select id="type">
+                <option value="copyright">Copyright</option>
+                <option value="patent">Patent</option>
+                <option value="trademark">Trademark</option>
+                <option value="industrial_design">Industrial Design</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Status</label>
+              <select id="status">
+                <option value="pending">Pending</option>
+                <option value="granted">Granted</option>
+                <option value="rejected">Rejected</option>
+                <option value="expired">Expired</option>
+                <option value="closed">Closed</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>Registration Number</label>
+              <input id="registration_number" maxlength="60" />
+            </div>
+            <div class="field">
+              <label>Holder</label>
+              <input id="holder" maxlength="150" />
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>Registration Date</label>
+              <input type="date" id="registration_date" />
+            </div>
+            <div class="field">
+              <label>Expiry Date</label>
+              <input type="date" id="expiry_date" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Notes / Description</label>
+            <textarea id="notes" maxlength="2000"></textarea>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>Minimum Join Fee (IDR) *</label>
+              <input
+                type="number"
+                id="join_fee"
+                min="0"
+                step="1000"
+                value="0"
+                required
+              />
+              <div class="hint">
+                Users must pay at least this amount to join.
+              </div>
+            </div>
+            <div class="field">
+              <label>Slot Capacity</label>
+              <input
+                type="number"
+                id="slot_capacity"
+                min="0"
+                step="1"
+                value="0"
+              />
+              <div class="hint">0 = unlimited collaborators.</div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label style="display: flex; gap: 8px; align-items: center">
+              <input
+                type="checkbox"
+                id="join_open"
+                checked
+                style="width: auto"
+              />
+              Accepting new joiners
+            </label>
+          </div>
+
+          <div class="actions">
+            <button type="button" class="btn secondary" id="adminCancel">
+              Cancel
+            </button>
+            <button type="submit" class="btn">Save</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ============ USER MODAL: JOIN ============ -->
+    <div class="modal-backdrop" id="joinModal">
+      <div class="modal">
+        <h3>Join HAKI Title</h3>
+        <p class="sub" id="joinTitleName"></p>
+        <div class="alert error" id="joinAlert"></div>
+        <form id="joinForm">
+          <div class="field">
+            <label>Amount to Pay (IDR) *</label>
+            <input
+              type="number"
+              id="join_amount"
+              min="0"
+              step="1000"
+              required
+            />
+            <div class="hint" id="joinMinHint"></div>
+          </div>
+          <div class="field">
+            <label>Payment Reference / Transfer Note *</label>
+            <input
+              id="join_ref"
+              required
+              placeholder="e.g. BCA transfer 883921, 2026-02-14"
+            />
+          </div>
+          <div class="field">
+            <label>Proof URL (optional)</label>
+            <input
+              id="join_proof"
+              placeholder="https://drive.google.com/file/d...."
+            />
+          </div>
+          <div class="field">
+            <label>Message to Admin (optional)</label>
+            <textarea id="join_message"></textarea>
+          </div>
+          <div class="actions">
+            <button type="button" class="btn secondary" id="joinCancel">
+              Cancel
+            </button>
+            <button type="submit" class="btn">Submit Join Request</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ============ VIEW MODAL: DETAIL + COLLABORATORS ============ -->
+    <div class="modal-backdrop" id="viewModal">
+      <div class="modal" style="max-width: 800px">
+        <h3 id="viewTitle"></h3>
+        <p class="sub" id="viewMeta"></p>
+        <div id="viewBody"></div>
+        <div class="actions">
+          <button type="button" class="btn secondary" id="viewClose">
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script src="assets/js/config.js"></script>
+    <script src="assets/js/api.js"></script>
+    <script src="assets/js/sidebar.js"></script>
+    <script>
+      if (!API.token()) location.href = "login.html";
+
+      let allHaki = [];
+      let me = null;
+      let currentJoinHaki = null;
+
+      /* ---------- helpers ---------- */
+      function escapeHtml(s) {
+        return String(s ?? "").replace(
+          /[&<>"']/g,
+          (m) =>
+            ({
+              "&": "&amp;",
+              "<": "&lt;",
+              ">": "&gt;",
+              '"': "&quot;",
+              "'": "&#39;",
+            })[m],
+        );
+      }
+      function rupiah(n) {
+        return "Rp " + Number(n || 0).toLocaleString("id-ID");
+      }
+      function typeLabel(t) {
+        return (
+          {
+            copyright: "Copyright",
+            patent: "Patent",
+            trademark: "Trademark",
+            industrial_design: "Industrial Design",
+          }[t] || t
+        );
+      }
+
+      /* ---------- init ---------- */
+      async function init() {
+        try {
+          const r = await API.get("/auth/me");
+          me = r.user;
+          if (me.role === "admin") {
+            document.getElementById("addBtn").style.display = "";
+          }
+          await load();
+        } catch (err) {
+          if (err.message === "Unauthorized") location.href = "login.html";
+          else alert(err.message);
+        }
+      }
+
+      async function load() {
+        try {
+          const data = await API.get("/haki");
+          allHaki = data.items;
+          applyFilters();
+        } catch (err) {
+          console.error(err);
+        }
+      }
+
+      function applyFilters() {
+        const t = document.getElementById("filterType").value;
+        const s = document.getElementById("filterStatus").value;
+        const filtered = allHaki.filter(
+          (h) => (!t || h.type === t) && (!s || h.status === s),
+        );
+        render(filtered);
+      }
+
+      /* ---------- render cards ---------- */
+      function render(items) {
+        const grid = document.getElementById("grid");
+        if (!items.length) {
+          grid.innerHTML =
+            '<div style="color:var(--muted);">No HAKI titles match your filters.</div>';
+          return;
+        }
+        grid.innerHTML = items
+          .map((h) => {
+            const isAdmin = me?.role === "admin";
+            const canJoin =
+              isAdmin || (Number(h.join_open) === 1 && h.status !== "closed");
+
+            const joinBtn = canJoin
+              ? `<button class="btn sm success" data-join="${h.id}">Join</button>`
+              : `<button class="btn sm secondary" disabled>Closed</button>`;
+
+            const adminBtns = isAdmin
+              ? `<button class="btn sm secondary" data-edit="${h.id}">Edit</button>
+             <button class="btn sm danger" data-del="${h.id}">Delete</button>`
+              : "";
+
+            return `
+          <div class="title-card">
+            <div class="row between" style="margin-bottom:0;">
+              <h3>${escapeHtml(h.title)}</h3>
+              <span class="badge ${escapeHtml(h.status)}">${escapeHtml(h.status)}</span>
+            </div>
+            <div class="meta">
+              ${typeLabel(h.type)} ·
+              ${escapeHtml(h.holder || "—")} ·
+              ${h.collaborator_count || 0} collaborator${h.collaborator_count == 1 ? "" : "s"}
+            </div>
+            <div class="notes">${escapeHtml(h.notes || "No description.")}</div>
+            <div class="fee">${rupiah(h.join_fee)}</div>
+            <div class="fee-label">minimum join fee</div>
+            <div class="actions">
+              <button class="btn sm" data-view="${h.id}">View</button>
+              ${joinBtn}
+              ${adminBtns}
+            </div>
+          </div>
+        `;
+          })
+          .join("");
+
+        grid
+          .querySelectorAll("[data-view]")
+          .forEach((el) =>
+            el.addEventListener("click", () => viewHaki(el.dataset.view)),
+          );
+        grid
+          .querySelectorAll("[data-edit]")
+          .forEach((el) =>
+            el.addEventListener("click", () => openAdminEdit(el.dataset.edit)),
+          );
+        grid
+          .querySelectorAll("[data-del]")
+          .forEach((el) =>
+            el.addEventListener("click", () => removeHaki(el.dataset.del)),
+          );
+        grid
+          .querySelectorAll("[data-join]")
+          .forEach((el) =>
+            el.addEventListener("click", () => openJoin(el.dataset.join)),
+          );
+      }
+
+      /* ---------- admin: create / edit / delete ---------- */
+      const adminModal = document.getElementById("adminModal");
+      const adminForm = document.getElementById("adminForm");
+      const adminAlert = document.getElementById("adminAlert");
+
+      document
+        .getElementById("addBtn")
+        .addEventListener("click", openAdminCreate);
+      document
+        .getElementById("adminCancel")
+        .addEventListener("click", () => adminModal.classList.remove("show"));
+
+      function openAdminCreate() {
+        document.getElementById("adminModalTitle").textContent =
+          "New HAKI Title";
+        adminForm.reset();
+        document.getElementById("hakiId").value = "";
+        document.getElementById("join_fee").value = 0;
+        document.getElementById("slot_capacity").value = 0;
+        document.getElementById("join_open").checked = true;
+        adminAlert.classList.remove("show");
+        adminModal.classList.add("show");
+      }
+
+      function openAdminEdit(id) {
+        const h = allHaki.find((x) => String(x.id) === String(id));
+        if (!h) return;
+        document.getElementById("adminModalTitle").textContent =
+          "Edit HAKI Title";
+        document.getElementById("hakiId").value = h.id;
+        document.getElementById("title").value = h.title;
+        document.getElementById("type").value = h.type;
+        document.getElementById("status").value = h.status;
+        document.getElementById("registration_number").value =
+          h.registration_number || "";
+        document.getElementById("holder").value = h.holder || "";
+        document.getElementById("registration_date").value =
+          h.registration_date || "";
+        document.getElementById("expiry_date").value = h.expiry_date || "";
+        document.getElementById("notes").value = h.notes || "";
+        document.getElementById("join_fee").value = h.join_fee;
+        document.getElementById("slot_capacity").value = h.slot_capacity;
+        document.getElementById("join_open").checked = !!Number(h.join_open);
+        adminAlert.classList.remove("show");
+        adminModal.classList.add("show");
+      }
+
+      adminForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        adminAlert.classList.remove("show");
+
+        const id = document.getElementById("hakiId").value;
+        const payload = {
+          title: document.getElementById("title").value.trim(),
+          type: document.getElementById("type").value,
+          status: document.getElementById("status").value,
+          registration_number: document
+            .getElementById("registration_number")
+            .value.trim(),
+          holder: document.getElementById("holder").value.trim(),
+          registration_date: document.getElementById("registration_date").value,
+          expiry_date: document.getElementById("expiry_date").value,
+          notes: document.getElementById("notes").value.trim(),
+          join_fee: parseFloat(
+            document.getElementById("join_fee").value || "0",
+          ),
+          slot_capacity: parseInt(
+            document.getElementById("slot_capacity").value || "0",
+            10,
+          ),
+          join_open: document.getElementById("join_open").checked,
+        };
+
+        try {
+          if (id) await API.put("/haki/" + id, payload);
+          else await API.post("/haki", payload);
+          adminModal.classList.remove("show");
+          await load();
+        } catch (err) {
+          adminAlert.textContent = err.message;
+          adminAlert.classList.add("show");
+        }
+      });
+
+      async function removeHaki(id) {
+        if (!confirm("Delete this HAKI title? All joiners will be detached."))
+          return;
+        try {
+          await API.delete("/haki/" + id);
+          await load();
+        } catch (err) {
+          alert(err.message);
+        }
+      }
+
+      /* ---------- user: join ---------- */
+      const joinModal = document.getElementById("joinModal");
+      const joinForm = document.getElementById("joinForm");
+      const joinAlert = document.getElementById("joinAlert");
+
+      document
+        .getElementById("joinCancel")
+        .addEventListener("click", () => joinModal.classList.remove("show"));
+
+      function openJoin(id) {
+        currentJoinHaki = allHaki.find((x) => String(x.id) === String(id));
+        if (!currentJoinHaki) return;
+
+        document.getElementById("joinTitleName").textContent =
+          currentJoinHaki.title;
+        joinForm.reset();
+        document.getElementById("join_amount").value = currentJoinHaki.join_fee;
+        document.getElementById("join_amount").min = currentJoinHaki.join_fee;
+        document.getElementById("joinMinHint").textContent =
+          "Minimum: " + rupiah(currentJoinHaki.join_fee);
+        joinAlert.classList.remove("show");
+        joinModal.classList.add("show");
+      }
+
+      joinForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        joinAlert.classList.remove("show");
+
+        const payload = {
+          amount: parseFloat(
+            document.getElementById("join_amount").value || "0",
+          ),
+          payment_ref: document.getElementById("join_ref").value.trim(),
+          payment_proof_url: document.getElementById("join_proof").value.trim(),
+          message: document.getElementById("join_message").value.trim(),
+        };
+
+        try {
+          await API.post("/haki/" + currentJoinHaki.id + "/join", payload);
+          joinModal.classList.remove("show");
+          alert("Join request submitted — waiting for admin approval.");
+          await load();
+        } catch (err) {
+          joinAlert.textContent = err.message;
+          joinAlert.classList.add("show");
+        }
+      });
+
+      /* ---------- view detail + collaborators ---------- */
+      const viewModal = document.getElementById("viewModal");
+
+      document
+        .getElementById("viewClose")
+        .addEventListener("click", () => viewModal.classList.remove("show"));
+
+      async function viewHaki(id) {
+        try {
+          const data = await API.get("/haki/" + id);
+          const h = data.item;
+
+          document.getElementById("viewTitle").textContent = h.title;
+          document.getElementById("viewMeta").textContent =
+            typeLabel(h.type) +
+            " · " +
+            (h.holder || "—") +
+            " · Status: " +
+            h.status;
+
+          const collabRows =
+            (h.collaborators || [])
+              .map(
+                (c) => `
+              <tr>
+                <td>${escapeHtml(c.full_name)}</td>
+                <td>${escapeHtml(c.campus_name || "—")}</td>
+                <td>${escapeHtml(c.study_program || "—")}</td>
+                <td>${escapeHtml(c.city || "—")}</td>
+                <td><span class="badge ${c.status}">${c.status}</span></td>
+              </tr>
+            `,
+              )
+              .join("") ||
+            '<tr><td colspan="5" style="text-align:center;color:var(--muted);">No collaborators yet.</td></tr>';
+
+          document.getElementById("viewBody").innerHTML = `
+              <div class="cards" style="margin:16px 0;">
+                <div class="card">
+                  <div class="label">Min Fee</div>
+                  <div class="value" style="font-size:20px;">${rupiah(h.join_fee)}</div>
+                </div>
+                <div class="card">
+                  <div class="label">Collaborators</div>
+                  <div class="value" style="font-size:20px;">${(h.collaborators || []).length}</div>
+                </div>
+                <div class="card">
+                  <div class="label">Slots</div>
+                  <div class="value" style="font-size:20px;">${h.slot_capacity > 0 ? h.slot_capacity : "∞"}</div>
+                </div>
+              </div>
+
+              <p style="color:var(--muted);line-height:1.6;margin:12px 0;">
+                ${escapeHtml(h.notes || "")}
+              </p>
+
+              <div class="grid-2" style="margin:12px 0;">
+                <div><strong>Reg. No:</strong> ${escapeHtml(h.registration_number || "—")}</div>
+                <div><strong>Reg. Date:</strong> ${escapeHtml(h.registration_date || "—")}</div>
+                <div><strong>Expiry:</strong> ${escapeHtml(h.expiry_date || "—")}</div>
+                <div><strong>Owner (Admin):</strong> ${escapeHtml(h.owner_name || "—")}</div>
+              </div>
+
+              <h4>Collaborators</h4>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Name</th><th>Campus</th><th>Program</th>
+                      <th>City</th><th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>${collabRows}</tbody>
+                </table>
+              </div>
+            `;
+          viewModal.classList.add("show");
+        } catch (err) {
+          alert(err.message);
+        }
+      }
+
+      /* ---------- filters ---------- */
+      document
+        .getElementById("filterType")
+        .addEventListener("change", applyFilters);
+      document
+        .getElementById("filterStatus")
+        .addEventListener("change", applyFilters);
+
+      init();
+    </script>
+  </body>
+</html>
