@@ -2,25 +2,27 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <title>Dashboard — BookCollab</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Dashboard — WCollab</title>
-    <link rel="icon" href="assets/img/logo.png" type="image/x-icon" />
     <link rel="stylesheet" href="assets/css/style.css" />
   </head>
   <body>
     <div class="layout">
-      <!-- Sidebar navigation -->
       <aside class="sidebar"></aside>
 
       <main class="main">
         <h2>Dashboard</h2>
         <p class="sub" id="welcome">Welcome back</p>
 
-        <!-- Statistics overview -->
+        <!-- Stat cards -->
         <div class="cards">
           <div class="card">
-            <div class="label">Available Titles</div>
-            <div class="value" id="statTitles">–</div>
+            <div class="label">Books Available</div>
+            <div class="value" id="statBooks">–</div>
+          </div>
+          <div class="card">
+            <div class="label">HAKI Available</div>
+            <div class="value" id="statHaki">–</div>
           </div>
           <div class="card">
             <div class="label">My Joined Books</div>
@@ -30,26 +32,55 @@
             <div class="label">My Joined HAKI</div>
             <div class="value" id="statJoinedHaki">–</div>
           </div>
-          <div class="card">
-            <div class="label">Pending Approvals</div>
-            <div class="value" id="statPending">–</div>
-          </div>
         </div>
 
-        <h3>Recent Books</h3>
-        <div class="table-wrap">
+        <!-- Recent Books -->
+        <div class="row between" style="margin-top: 8px">
+          <h3 style="margin: 0">Recent Books</h3>
+          <a href="books.html" class="btn sm secondary">View all →</a>
+        </div>
+        <div class="table-wrap" style="margin-bottom: 28px">
           <table>
             <thead>
               <tr>
                 <th>Title</th>
                 <th>Author</th>
+                <th>Category</th>
                 <th>Status</th>
-                <th>Created</th>
+                <th>Collaborators</th>
+                <th>Min Fee</th>
               </tr>
             </thead>
             <tbody id="recentBooks">
               <tr>
-                <td colspan="4" style="text-align: center; color: var(--muted)">
+                <td colspan="6" style="text-align: center; color: var(--muted)">
+                  Loading…
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Recent HAKI -->
+        <div class="row between">
+          <h3 style="margin: 0">Recent HAKI</h3>
+          <a href="haki.html" class="btn sm secondary">View all →</a>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Title</th>
+                <th>Type</th>
+                <th>Holder</th>
+                <th>Status</th>
+                <th>Collaborators</th>
+                <th>Min Fee</th>
+              </tr>
+            </thead>
+            <tbody id="recentHaki">
+              <tr>
+                <td colspan="6" style="text-align: center; color: var(--muted)">
                   Loading…
                 </td>
               </tr>
@@ -63,76 +94,8 @@
     <script src="assets/js/api.js"></script>
     <script src="assets/js/sidebar.js"></script>
     <script>
-      // Guard: require token
-      // if (!API.token()) location.href = "login.html";
+      if (!API.token()) location.href = "login.html";
 
-      async function loadDashboard() {
-        function setText(id, value) {
-          const el = document.getElementById(id);
-          if (!el) {
-            console.warn(
-              `[loadDashboard] Elemen id="${id}" tidak ditemukan di HTML.`,
-            );
-            return;
-          }
-          el.textContent = value;
-        }
-
-        try {
-          const me = await API.get("/auth/me");
-          const user = me?.user || me?.data?.user || me;
-          setText("welcome", "Welcome back, " + (user?.full_name || "User"));
-
-          const [books, haki] = await Promise.all([
-            API.get("/books"),
-            API.get("/haki"),
-          ]);
-
-          const bookList = Array.isArray(books)
-            ? books
-            : books?.items || books?.data?.items || [];
-          const hakiList = Array.isArray(haki)
-            ? haki
-            : haki?.items || haki?.data?.items || [];
-
-          setText("statBooks", bookList.length);
-          setText(
-            "statPublished",
-            bookList.filter((b) => b.status === "published").length,
-          );
-          setText("statHaki", hakiList.length);
-          setText(
-            "statGranted",
-            hakiList.filter((h) => h.status === "granted").length,
-          );
-
-          const recent = bookList.slice(0, 5);
-          const tbody = document.getElementById("recentBooks");
-          if (tbody) {
-            if (!recent.length) {
-              tbody.innerHTML =
-                '<tr><td colspan="4" style="text-align:center;color:var(--muted);">No books yet — create one from the Books page.</td></tr>';
-            } else {
-              tbody.innerHTML = recent
-                .map(
-                  (b) => `
-                <tr>
-                  <td>${escapeHtml(b.title)}</td>
-                  <td>${escapeHtml(b.author || b.owner_name || "—")}</td>
-                  <td><span class="badge ${escapeHtml(b.status)}">${escapeHtml(b.status)}</span></td>
-                  <td>${b.created_at ? new Date(b.created_at).toLocaleDateString() : "—"}</td>
-                </tr>
-              `,
-                )
-                .join("");
-            }
-          }
-        } catch (err) {
-          console.error(err);
-        }
-      }
-
-      // Simple XSS-safe escaper
       function escapeHtml(s) {
         return String(s ?? "").replace(
           /[&<>"']/g,
@@ -145,6 +108,90 @@
               "'": "&#39;",
             })[m],
         );
+      }
+      function rupiah(n) {
+        return "Rp " + Number(n || 0).toLocaleString("id-ID");
+      }
+      function typeLabel(t) {
+        return (
+          {
+            copyright: "Copyright",
+            patent: "Patent",
+            trademark: "Trademark",
+            industrial_design: "Industrial Design",
+          }[t] || t
+        );
+      }
+
+      async function loadDashboard() {
+        try {
+          const me = await API.get("/auth/me");
+          document.getElementById("welcome").textContent =
+            "Welcome back, " + me.user.full_name;
+
+          const [books, haki, stats] = await Promise.all([
+            API.get("/books"),
+            API.get("/haki"),
+            API.get("/auth/me/stats").catch(() => ({})),
+          ]);
+
+          // Stats
+          document.getElementById("statBooks").textContent = books.items.length;
+          document.getElementById("statHaki").textContent = haki.items.length;
+          document.getElementById("statJoinedBooks").textContent =
+            stats.joined_books ?? "–";
+          document.getElementById("statJoinedHaki").textContent =
+            stats.joined_haki ?? "–";
+
+          // Recent Books
+          const recentBooks = books.items.slice(0, 5);
+          const tb = document.getElementById("recentBooks");
+          if (!recentBooks.length) {
+            tb.innerHTML =
+              '<tr><td colspan="6" style="text-align:center;color:var(--muted);">No books yet.</td></tr>';
+          } else {
+            tb.innerHTML = recentBooks
+              .map(
+                (b) => `
+            <tr>
+              <td>${escapeHtml(b.title)}</td>
+              <td>${escapeHtml(b.author || "—")}</td>
+              <td>${escapeHtml(b.category || "—")}</td>
+              <td><span class="badge ${b.status}">${b.status}</span></td>
+              <td>${b.collaborator_count || 0}</td>
+              <td>${rupiah(b.join_fee)}</td>
+            </tr>
+          `,
+              )
+              .join("");
+          }
+
+          // Recent HAKI
+          const recentHaki = haki.items.slice(0, 5);
+          const th = document.getElementById("recentHaki");
+          if (!recentHaki.length) {
+            th.innerHTML =
+              '<tr><td colspan="6" style="text-align:center;color:var(--muted);">No HAKI yet.</td></tr>';
+          } else {
+            th.innerHTML = recentHaki
+              .map(
+                (h) => `
+            <tr>
+              <td>${escapeHtml(h.title)}</td>
+              <td>${typeLabel(h.type)}</td>
+              <td>${escapeHtml(h.holder || "—")}</td>
+              <td><span class="badge ${h.status}">${h.status}</span></td>
+              <td>${h.collaborator_count || 0}</td>
+              <td>${rupiah(h.join_fee)}</td>
+            </tr>
+          `,
+              )
+              .join("");
+          }
+        } catch (err) {
+          if (err.message === "Unauthorized") location.href = "login.html";
+          else console.error(err);
+        }
       }
 
       loadDashboard();

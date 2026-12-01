@@ -592,18 +592,33 @@
             " · Status: " +
             h.status;
 
+          const isAdmin =
+            window.CURRENT_USER?.role === "admin" || me?.role === "admin";
+
+          function displayName(c) {
+            if (isAdmin) return c.full_name || "—";
+            // Non-admin: anonymize
+            const initials = (c.full_name || "")
+              .split(/\s+/)
+              .filter(Boolean)
+              .slice(0, 2)
+              .map((w) => w[0]?.toUpperCase() || "")
+              .join("");
+            return `Member #${c.user_id}${initials ? " (" + initials + ")" : ""}`;
+          }
+
           const collabRows =
             (h.collaborators || [])
               .map(
                 (c) => `
-              <tr>
-                <td>${escapeHtml(c.full_name)}</td>
-                <td>${escapeHtml(c.campus_name || "—")}</td>
-                <td>${escapeHtml(c.study_program || "—")}</td>
-                <td>${escapeHtml(c.city || "—")}</td>
-                <td><span class="badge ${c.status}">${c.status}</span></td>
-              </tr>
-            `,
+                <tr>
+                  <td>${escapeHtml(displayName(c))}</td>
+                  <td>${escapeHtml(isAdmin ? c.campus_name || "—" : "—")}</td>
+                  <td>${escapeHtml(isAdmin ? c.study_program || "—" : "—")}</td>
+                  <td>${escapeHtml(isAdmin ? c.city || "—" : "—")}</td>
+                  <td><span class="badge ${c.status}">${c.status}</span></td>
+                </tr>
+              `,
               )
               .join("") ||
             '<tr><td colspan="5" style="text-align:center;color:var(--muted);">No collaborators yet.</td></tr>';

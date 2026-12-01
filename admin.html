@@ -55,7 +55,20 @@
     <script src="assets/js/sidebar.js"></script>
   </head>
   <body>
-    <div class="layout">
+    <div
+      id="loadingScreen"
+      class="flex items-center justify-center h-screen bg-gray-100"
+    >
+      <div class="text-center">
+        <div
+          class="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mx-auto mb-4"
+        ></div>
+        <p class="text-gray-500">Memverifikasi hak akses...</p>
+      </div>
+    </div>
+
+    <!-- Konten Admin (Awalnya Hidden) -->
+    <div class="layout hidden" id="adminContent">
       <aside class="sidebar"></aside>
 
       <main class="main">
@@ -139,7 +152,7 @@
       </main>
     </div>
 
-    <div class="modal-backdrop" id="restoreModal">
+    <div class="modal-backdrop hidden" id="restoreModal">
       <div class="modal">
         <h3>Restore Database</h3>
         <p class="sub">
@@ -313,7 +326,7 @@
           <td>${escapeHtml(r.payment_ref || "—")}</td>
           <td>${new Date(r.created_at).toLocaleDateString()}</td>
           <td><span class="badge ${r.status}">${r.status}</span></td>
-          <td>
+          <td style="white-space: nowrap;">
             ${
               r.status === "pending"
                 ? `
@@ -322,6 +335,11 @@
             `
                 : `<span class="review-note">—</span>`
             }
+            
+            <!-- TOMBOL HAPUS (Muncul jika status sudah rejected atau untuk hapus paksa) -->
+            <button class="btn sm danger" style="margin-left: 5px;" data-delete="${r.join_id}" data-kind="${kind}" title="Hapus data request ini">
+                🗑️
+            </button>
           </td>
         </tr>
       `,
@@ -340,6 +358,13 @@
           .forEach((btn) =>
             btn.addEventListener("click", () =>
               review(btn.dataset.kind, btn.dataset.reject, "rejected"),
+            ),
+          );
+        tbody
+          .querySelectorAll("[data-delete]")
+          .forEach((btn) =>
+            btn.addEventListener("click", () =>
+              deleteJoin(btn.dataset.kind, btn.dataset.delete),
             ),
           );
       }
@@ -364,12 +389,46 @@
         }
       }
 
+      async function deleteJoin(kind, joinId) {
+        if (
+          !confirm(
+            "Yakin ingin menghapus permanen data pengajuan ini? Tindakan ini tidak bisa dibatalkan.",
+          )
+        )
+          return;
+
+        const endpoint =
+          (kind === "book" ? "/books/joins/" : "/haki/joins/") + joinId;
+
+        try {
+          await API.delete(endpoint);
+          if (kind === "book") await loadBooks();
+          else await loadHaki();
+        } catch (err) {
+          alert("Delete failed: " + err.message);
+        }
+      }
+
       /* ---------- boot ---------- */
       (async () => {
-        const user = window.CURRENT_USER || (await API.get("/auth/me"))?.user;
-        if (!user || user.role !== "admin") return;
+        try {
+          const user = window.CURRENT_USER || (await API.get("/auth/me"))?.user;
 
-        await Promise.all([loadBooks(), loadHaki()]);
+          if (!user || user.role !== "admin") {
+            alert("Akses Ditolak! Halaman ini hanya untuk Admin.");
+            location.href = "login.html"; // atau dashboard
+            return;
+          }
+
+          document.getElementById("loadingScreen").classList.add("hidden");
+          document.getElementById("adminContent").classList.remove("hidden");
+
+          // Load data
+          await Promise.all([loadBooks(), loadHaki()]);
+        } catch (err) {
+          alert("Gagal memverifikasi sesi. Silakan login ulang.");
+          location.href = "login.html";
+        }
       })();
 
       /* ---------- Backup / Restore ---------- */
