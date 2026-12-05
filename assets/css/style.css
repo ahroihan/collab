@@ -24,6 +24,8 @@ body {
 a { color: var(--primary); text-decoration: none; }
 a:hover { text-decoration: underline; }
 
+.hidden { display: none !important; }
+
 /* Layout */
 .layout { display: flex; min-height: 100vh; }
 .sidebar {
