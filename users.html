@@ -58,6 +58,17 @@
         </div>
       </main>
     </div>
+    <div class="modal-backdrop" id="userModal">
+      <div class="modal" style="max-width: 820px">
+        <h3 id="userModalTitle">User Detail</h3>
+        <div id="userModalBody"></div>
+        <div class="actions">
+          <button type="button" class="btn secondary" id="userModalClose">
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
 
     <script>
       if (!API.token()) location.href = "login.html";
@@ -88,29 +99,37 @@
         tbody.innerHTML = items
           .map(
             (u) => `
-        <tr>
-          <td>${escapeHtml(u.full_name)}</td>
-          <td>${escapeHtml(u.email)}</td>
-          <td>${escapeHtml(u.nik || "—")}</td>
-          <td>${escapeHtml(u.campus_name || "—")}</td>
-          <td>${escapeHtml(u.study_program || "—")}</td>
-          <td>${escapeHtml(u.city || "—")}</td>
-          <td>
-            <span class="badge ${u.is_verified == 1 ? "granted" : "pending"}">
-              ${u.is_verified == 1 ? "Verified" : "Pending"}
-            </span>
-          </td>
-          <td>
-            <button class="btn sm ${u.is_verified == 1 ? "danger" : ""}"
-                    data-toggle="${u.id}" data-v="${u.is_verified == 1 ? 0 : 1}">
-              ${u.is_verified == 1 ? "Unverify" : "Verify"}
-            </button>
-          </td>
-        </tr>
-      `,
+              <tr>
+                <td>${escapeHtml(u.full_name)}</td>
+                <td>${escapeHtml(u.email)}</td>
+                <td>${escapeHtml(u.nik || "—")}</td>
+                <td>${escapeHtml(u.campus_name || "—")}</td>
+                <td>${escapeHtml(u.study_program || "—")}</td>
+                <td>${escapeHtml(u.city || "—")}</td>
+                <td>
+                  <span class="badge ${u.is_verified == 1 ? "granted" : "pending"}">
+                    ${u.is_verified == 1 ? "Verified" : "Pending"}
+                  </span>
+                </td>
+                <td>
+                  <button class="btn sm secondary" data-view="${u.id}">View</button>
+                  <button class="btn sm ${u.is_verified == 1 ? "danger" : ""}"
+                          data-toggle="${u.id}" data-v="${u.is_verified == 1 ? 0 : 1}">
+                    ${u.is_verified == 1 ? "Unverify" : "Verify"}
+                  </button>
+                </td>
+              </tr>
+            `,
           )
           .join("");
 
+        tbody
+          .querySelectorAll("[data-view]")
+          .forEach((btn) =>
+            btn.addEventListener("click", () =>
+              openUserDetail(btn.dataset.view),
+            ),
+          );
         tbody
           .querySelectorAll("[data-toggle]")
           .forEach((btn) =>
@@ -118,6 +137,112 @@
               toggleVerify(btn.dataset.toggle, +btn.dataset.v),
             ),
           );
+      }
+
+      const userModal = document.getElementById("userModal");
+      const userModalBody = document.getElementById("userModalBody");
+
+      document
+        .getElementById("userModalClose")
+        .addEventListener("click", () => userModal.classList.remove("show"));
+
+      function linkOrDash(url, label) {
+        if (!url) return "—";
+        return `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>`;
+      }
+
+      async function openUserDetail(id) {
+        try {
+          const { user } = await API.get("/admin/users/" + id);
+
+          const bookRows =
+            (user.book_joins || [])
+              .map(
+                (j) => `
+                  <tr>
+                    <td>${escapeHtml(j.title)}</td>
+                    <td>Rp ${Number(j.amount || 0).toLocaleString("id-ID")}</td>
+                    <td>${escapeHtml(j.payment_ref || "—")}</td>
+                    <td><span class="badge ${j.status}">${j.status}</span></td>
+                    <td>${new Date(j.created_at).toLocaleDateString()}</td>
+                  </tr>
+                `,
+              )
+              .join("") ||
+            '<tr><td colspan="5" style="text-align:center;color:var(--muted);">No book joins.</td></tr>';
+
+          const hakiRows =
+            (user.haki_joins || [])
+              .map(
+                (j) => `
+                  <tr>
+                    <td>${escapeHtml(j.title)}</td>
+                    <td>Rp ${Number(j.amount || 0).toLocaleString("id-ID")}</td>
+                    <td>${escapeHtml(j.payment_ref || "—")}</td>
+                    <td><span class="badge ${j.status}">${j.status}</span></td>
+                    <td>${new Date(j.created_at).toLocaleDateString()}</td>
+                  </tr>
+                `,
+              )
+              .join("") ||
+            '<tr><td colspan="5" style="text-align:center;color:var(--muted);">No HAKI joins.</td></tr>';
+
+          document.getElementById("userModalTitle").textContent =
+            user.full_name;
+          userModalBody.innerHTML = `
+            <div class="cards" style="margin:12px 0;">
+              <div class="card"><div class="label">Email</div><div style="font-size:13px;margin-top:4px;">${escapeHtml(user.email)}</div></div>
+              <div class="card"><div class="label">Status</div><div style="margin-top:4px;">
+                <span class="badge ${user.is_verified == 1 ? "granted" : "pending"}">
+                  ${user.is_verified == 1 ? "Verified" : "Pending"}
+                </span></div></div>
+              <div class="card"><div class="label">Role</div><div style="font-size:13px;margin-top:4px;">${escapeHtml(user.role)}</div></div>
+            </div>
+
+            <h4>Identity</h4>
+            <div class="grid-2" style="font-size:13px;line-height:1.8;">
+              <div><strong>NIK:</strong> ${escapeHtml(user.nik || "—")}</div>
+              <div><strong>NPWP:</strong> ${escapeHtml(user.npwp || "—")}</div>
+              <div><strong>Gender:</strong> ${escapeHtml(user.gender || "—")}</div>
+              <div><strong>Religion:</strong> ${escapeHtml(user.religion || "—")}</div>
+              <div><strong>Marital:</strong> ${escapeHtml(user.marital_status || "—")}</div>
+              <div><strong>Birth:</strong> ${escapeHtml((user.birth_place || "—") + ", " + (user.birth_date || "—"))}</div>
+              <div><strong>WhatsApp:</strong> ${escapeHtml(user.whatsapp || "—")}</div>
+              <div><strong>Signed doc:</strong> ${linkOrDash(user.signed_url, "Open")}</div>
+            </div>
+
+            <h4 style="margin-top:16px;">Address</h4>
+            <div style="font-size:13px;line-height:1.8;">
+              <div>${escapeHtml(user.address || "—")}</div>
+              <div>${escapeHtml(user.city || "")}, ${escapeHtml(user.province || "")} ${escapeHtml(user.postal_code || "")}</div>
+              <div>${escapeHtml(user.country || "")}</div>
+            </div>
+
+            <h4 style="margin-top:16px;">Academic</h4>
+            <div class="grid-2" style="font-size:13px;line-height:1.8;">
+              <div><strong>Campus:</strong> ${escapeHtml(user.campus_name || "—")}</div>
+              <div><strong>Program:</strong> ${escapeHtml(user.study_program || "—")}</div>
+              <div><strong>NIDN:</strong> ${escapeHtml(user.nidn || "—")}</div>
+              <div><strong>NUPTK:</strong> ${escapeHtml(user.nuptk || "—")}</div>
+              <div><strong>Occupation:</strong> ${escapeHtml(user.occupation || "—")}</div>
+            </div>
+
+            <h4 style="margin-top:20px;">Book Collaborations</h4>
+            <div class="table-wrap"><table>
+              <thead><tr><th>Title</th><th>Amount</th><th>Ref</th><th>Status</th><th>Date</th></tr></thead>
+              <tbody>${bookRows}</tbody>
+            </table></div>
+
+            <h4 style="margin-top:20px;">HAKI Collaborations</h4>
+            <div class="table-wrap"><table>
+              <thead><tr><th>Title</th><th>Amount</th><th>Ref</th><th>Status</th><th>Date</th></tr></thead>
+              <tbody>${hakiRows}</tbody>
+            </table></div>
+          `;
+          userModal.classList.add("show");
+        } catch (err) {
+          alert(err.message);
+        }
       }
 
       async function toggleVerify(id, isVerified) {

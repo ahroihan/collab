@@ -157,6 +157,22 @@
             </div>
           </div>
           <div class="field">
+            <label>PDF Document URL</label>
+            <input
+              id="pdf_url"
+              maxlength="500"
+              placeholder="https://drive.google.com/..."
+            />
+          </div>
+          <div class="field">
+            <label>Certificate URL</label>
+            <input
+              id="certificate_url"
+              maxlength="500"
+              placeholder="https://drive.google.com/..."
+            />
+          </div>
+          <div class="field">
             <label style="display: flex; gap: 8px; align-items: center">
               <input
                 type="checkbox"
@@ -242,6 +258,49 @@
           <button type="button" class="btn secondary" id="viewClose">
             Close
           </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-backdrop" id="addCollabModal">
+      <div class="modal">
+        <h3>Add Collaborator</h3>
+        <p class="sub" id="addCollabTitle"></p>
+        <div class="alert error" id="addCollabAlert"></div>
+
+        <div class="field">
+          <label>Verified User *</label>
+          <select id="addCollabUser">
+            <option value="">— Loading users… —</option>
+          </select>
+          <div class="hint">Only verified users appear here.</div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label>Amount Paid (IDR) *</label>
+            <input
+              type="number"
+              id="addCollabAmount"
+              min="0"
+              step="1000"
+              value="0"
+            />
+          </div>
+          <div class="field">
+            <label>Payment Reference *</label>
+            <input
+              id="addCollabRef"
+              placeholder="e.g. Offline cash 2026-12-02"
+            />
+          </div>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="btn secondary" id="addCollabCancel">
+            Cancel
+          </button>
+          <button type="button" class="btn" id="addCollabSubmit">Add</button>
         </div>
       </div>
     </div>
@@ -397,6 +456,8 @@
         document.getElementById("slot_capacity").value = 0;
         document.getElementById("join_open").checked = true;
         document.getElementById("is_public").checked = true;
+        document.getElementById("pdf_url").value = "";
+        document.getElementById("certificate_url").value = "";
         adminAlert.classList.remove("show");
         adminModal.classList.add("show");
       }
@@ -416,6 +477,9 @@
         document.getElementById("slot_capacity").value = b.slot_capacity;
         document.getElementById("join_open").checked = !!Number(b.join_open);
         document.getElementById("is_public").checked = !!Number(b.is_public);
+        document.getElementById("pdf_url").value = b.pdf_url || "";
+        document.getElementById("certificate_url").value =
+          b.certificate_url || "";
         adminAlert.classList.remove("show");
         adminModal.classList.add("show");
       }
@@ -441,6 +505,10 @@
           ),
           join_open: document.getElementById("join_open").checked,
           is_public: document.getElementById("is_public").checked,
+          pdf_url: document.getElementById("pdf_url").value.trim(),
+          certificate_url: document
+            .getElementById("certificate_url")
+            .value.trim(),
         };
 
         try {
@@ -524,6 +592,20 @@
         try {
           const data = await API.get("/books/" + id);
           const b = data.item;
+          const docLinks = `
+            <div style="margin:12px 0;">
+              ${
+                b.pdf_url
+                  ? `<a href="${escapeHtml(b.pdf_url)}" target="_blank" rel="noopener noreferrer" class="btn sm secondary">📄 PDF</a>`
+                  : ""
+              }
+              ${
+                b.certificate_url
+                  ? `<a href="${escapeHtml(b.certificate_url)}" target="_blank" rel="noopener noreferrer" class="btn sm secondary">📜 Certificate</a>`
+                  : ""
+              }
+            </div>
+          `;
 
           const isAdmin =
             window.CURRENT_USER?.role === "admin" || me?.role === "admin";
@@ -585,7 +667,11 @@
               <div><strong>ISBN:</strong> ${escapeHtml(b.isbn || "—")}</div>
               <div><strong>Owner (Admin):</strong> ${escapeHtml(b.owner_name || "—")}</div>
             </div>
-            <h4>Collaborators</h4>
+            ${docLinks}
+            <div class="row between" style="margin-top:16px;">
+              <h4 style="margin:0;">Collaborators</h4>
+              ${isAdmin ? `<button class="btn sm" id="openAddCollab">+ Add Collaborator</button>` : ""}
+            </div>
             <div class="table-wrap">
               <table>
                 <thead>
@@ -600,10 +686,105 @@
           `;
 
           viewModal.classList.add("show");
+          const addBtn = document.getElementById("openAddCollab");
+          if (addBtn) {
+            addBtn.addEventListener("click", () =>
+              openAddCollab(b.id, b.title, b.join_fee),
+            );
+          }
         } catch (err) {
           alert(err.message);
         }
       }
+
+      let addCollabTitleId = null;
+
+      const addCollabModal = document.getElementById("addCollabModal");
+      const addCollabAlert = document.getElementById("addCollabAlert");
+      const addCollabUser = document.getElementById("addCollabUser");
+
+      document
+        .getElementById("addCollabCancel")
+        .addEventListener("click", () =>
+          addCollabModal.classList.remove("show"),
+        );
+
+      async function openAddCollab(titleId, titleName, minFee) {
+        addCollabTitleId = titleId;
+        addCollabAlert.classList.remove("show");
+        addCollabUser.innerHTML =
+          '<option value="">— Loading users… —</option>';
+        document.getElementById("addCollabTitle").textContent = titleName;
+        document.getElementById("addCollabAmount").value = minFee;
+        document.getElementById("addCollabAmount").min = minFee;
+        document.getElementById("addCollabRef").value = "";
+
+        try {
+          const data = await API.get("/books/" + titleId + "/candidates");
+          if (!data.items.length) {
+            addCollabUser.innerHTML =
+              '<option value="">— No verified users —</option>';
+          } else {
+            addCollabUser.innerHTML =
+              '<option value="">— Select user —</option>' +
+              data.items
+                .map((u) => {
+                  const label =
+                    `[${labelFromStatus(u.join_status)}] ${u.full_name} · ${u.email}` +
+                    (u.campus_name ? " · " + u.campus_name : "");
+                  const disabled = u.join_status ? "disabled" : "";
+                  return `<option value="${u.id}" ${disabled}>${escapeHtml(label)}</option>`;
+                })
+                .join("");
+          }
+          addCollabModal.classList.add("show");
+        } catch (err) {
+          alert(err.message);
+        }
+      }
+      function labelFromStatus(s) {
+        if (s === "approved") return "Joined";
+        if (s === "pending") return "Pending";
+        if (s === "rejected") return "Rejected";
+        return "Available";
+      }
+
+      document
+        .getElementById("addCollabSubmit")
+        .addEventListener("click", async () => {
+          addCollabAlert.classList.remove("show");
+
+          const userId = parseInt(addCollabUser.value || "0", 10);
+          const amount = parseFloat(
+            document.getElementById("addCollabAmount").value || "0",
+          );
+          const ref = document.getElementById("addCollabRef").value.trim();
+
+          if (!userId) {
+            addCollabAlert.textContent = "Select a user.";
+            addCollabAlert.classList.add("show");
+            return;
+          }
+          if (!ref) {
+            addCollabAlert.textContent = "Payment reference required.";
+            addCollabAlert.classList.add("show");
+            return;
+          }
+
+          try {
+            await API.post("/books/" + addCollabTitleId + "/collaborators", {
+              user_id: userId,
+              amount,
+              payment_ref: ref,
+            });
+            addCollabModal.classList.remove("show");
+            viewModal.classList.remove("show");
+            await load();
+          } catch (err) {
+            addCollabAlert.textContent = err.message;
+            addCollabAlert.classList.add("show");
+          }
+        });
 
       /* ---------- filters ---------- */
       document

@@ -192,9 +192,46 @@
             <label>Occupation</label>
             <input id="occupation" maxlength="80" />
           </div>
+          <div class="section-title">Signed Document (link only)</div>
+          <div class="field">
+            <label>Signed Document URL</label>
+            <input
+              id="signed_url"
+              maxlength="500"
+              placeholder="https://drive.google.com/..."
+            />
+          </div>
 
           <button class="btn" type="submit" style="margin-top: 20px">
             Save Changes
+          </button>
+        </form>
+        <div class="section-title">Change Password</div>
+        <div class="alert error" id="pwAlert"></div>
+        <div class="alert success" id="pwOk"></div>
+        <form id="pwForm">
+          <div class="field">
+            <label>Current Password *</label>
+            <input
+              type="password"
+              id="pw_current"
+              required
+              autocomplete="current-password"
+            />
+          </div>
+          <div class="field">
+            <label>New Password *</label>
+            <input
+              type="password"
+              id="pw_new"
+              required
+              minlength="8"
+              autocomplete="new-password"
+            />
+            <div class="hint">Min 8 chars, letters &amp; numbers.</div>
+          </div>
+          <button class="btn" type="submit" style="margin-top: 8px">
+            Update Password
           </button>
         </form>
       </main>
@@ -236,6 +273,7 @@
           F("nidn").value = user.nidn || "";
           F("nuptk").value = user.nuptk || "";
           F("occupation").value = user.occupation || "";
+          F("signed_url").value = user.signed_url || "";
 
           statusLine.innerHTML = user.is_verified
             ? 'Account status:<span class="verified-badge yes">✓ Verified</span>'
@@ -270,6 +308,7 @@
           nidn: F("nidn").value.trim(),
           nuptk: F("nuptk").value.trim(),
           occupation: F("occupation").value.trim(),
+          signed_url: F("signed_url").value.trim(),
         };
 
         try {
@@ -282,6 +321,27 @@
           alertBox.classList.add("show");
         }
       });
+      document
+        .getElementById("pwForm")
+        .addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const a = document.getElementById("pwAlert");
+          const o = document.getElementById("pwOk");
+          a.classList.remove("show");
+          o.classList.remove("show");
+          try {
+            await API.put("/auth/password", {
+              current_password: document.getElementById("pw_current").value,
+              new_password: document.getElementById("pw_new").value,
+            });
+            document.getElementById("pwForm").reset();
+            o.textContent = "Password updated.";
+            o.classList.add("show");
+          } catch (err) {
+            a.textContent = err.message;
+            a.classList.add("show");
+          }
+        });
 
       loadProfile();
     </script>

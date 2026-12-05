@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Reset Password — WCollab</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="assets/img/logo.png" type="image/x-icon" />
+    <link rel="stylesheet" href="assets/css/style.css" />
+  </head>
+  <body>
+    <div class="auth-wrap">
+      <div class="auth-card">
+        <h2>Reset Password</h2>
+        <div class="alert error" id="err"></div>
+        <div class="alert success" id="ok"></div>
+        <form id="f">
+          <div class="field">
+            <label>New Password *</label>
+            <input
+              type="password"
+              id="pw"
+              required
+              minlength="8"
+              autocomplete="new-password"
+            />
+            <div class="hint">Min 8 chars, letters &amp; numbers.</div>
+          </div>
+          <button class="btn" style="width: 100%; justify-content: center">
+            Reset Password
+          </button>
+        </form>
+        <div class="auth-footer"><a href="login.html">← Back to login</a></div>
+      </div>
+    </div>
+    <script src="assets/js/config.js"></script>
+    <script src="assets/js/api.js"></script>
+    <script>
+      const params = new URLSearchParams(location.search);
+      const token = params.get("token") || "";
+      const f = document.getElementById("f"),
+        err = document.getElementById("err"),
+        ok = document.getElementById("ok");
+      if (!token) {
+        err.textContent = "Missing token.";
+        err.classList.add("show");
+      }
+      f.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        err.classList.remove("show");
+        ok.classList.remove("show");
+        try {
+          await API.post("/auth/reset-password", {
+            token,
+            new_password: f.pw.value,
+          });
+          ok.textContent = "Password reset. You can now sign in.";
+          ok.classList.add("show");
+          setTimeout(() => (location.href = "login.html"), 1500);
+        } catch (e2) {
+          err.textContent = e2.message;
+          err.classList.add("show");
+        }
+      });
+    </script>
+  </body>
+</html>
