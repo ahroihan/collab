@@ -56,6 +56,9 @@
         cursor: pointer;
         font-size: 12px;
       }
+      #sigCanvas {
+        background: #fff;
+      }
     </style>
   </head>
   <body>
@@ -262,6 +265,49 @@
             />
           </div>
 
+          <!-- ============= SIGNATURE ============= -->
+          <div class="section-title">Signature *</div>
+
+          <div class="field">
+            <label>Draw your signature below *</label>
+            <div
+              style="
+                position: relative;
+                background: #fff;
+                border: 1px solid var(--border);
+                border-radius: 8px;
+                overflow: hidden;
+              "
+            >
+              <canvas
+                id="sigCanvas"
+                width="700"
+                height="200"
+                style="
+                  width: 100%;
+                  height: 200px;
+                  display: block;
+                  touch-action: none;
+                  cursor: crosshair;
+                "
+              ></canvas>
+            </div>
+            <div class="hint">
+              Use mouse, stylus, or finger. It will be saved as PNG.
+            </div>
+            <div style="margin-top: 8px; display: flex; gap: 8px">
+              <button type="button" class="btn sm secondary" id="sigClear">
+                Clear
+              </button>
+              <span
+                id="sigStatus"
+                style="font-size: 12px; color: var(--muted); align-self: center"
+              >
+                No signature yet.
+              </span>
+            </div>
+          </div>
+
           <!-- ============= MATH VERIFICATION ============= -->
           <div class="section-title">Human Verification</div>
 
@@ -326,6 +372,88 @@
       }
       chRefresh.addEventListener("click", loadChallenge);
       loadChallenge();
+      /* ---------- Signature pad ---------- */
+      const sigCanvas = document.getElementById("sigCanvas");
+      const sigStatus = document.getElementById("sigStatus");
+      const sigCtx = sigCanvas.getContext("2d");
+      let sigDrawn = false;
+
+      // Fill white background so PNG is not transparent
+      sigCtx.fillStyle = "#ffffff";
+      sigCtx.fillRect(0, 0, sigCanvas.width, sigCanvas.height);
+      sigCtx.lineWidth = 2.5;
+      sigCtx.lineCap = "round";
+      sigCtx.lineJoin = "round";
+      sigCtx.strokeStyle = "#111111";
+
+      let drawing = false;
+      let lastX = 0;
+      let lastY = 0;
+
+      function getPos(ev) {
+        const rect = sigCanvas.getBoundingClientRect();
+        const scaleX = sigCanvas.width / rect.width;
+        const scaleY = sigCanvas.height / rect.height;
+        let clientX, clientY;
+        if (ev.touches) {
+          clientX = ev.touches[0].clientX;
+          clientY = ev.touches[0].clientY;
+        } else {
+          clientX = ev.clientX;
+          clientY = ev.clientY;
+        }
+        return {
+          x: (clientX - rect.left) * scaleX,
+          y: (clientY - rect.top) * scaleY,
+        };
+      }
+
+      function startDraw(ev) {
+        ev.preventDefault();
+        drawing = true;
+        const p = getPos(ev);
+        lastX = p.x;
+        lastY = p.y;
+      }
+
+      function moveDraw(ev) {
+        if (!drawing) return;
+        ev.preventDefault();
+        const p = getPos(ev);
+        sigCtx.beginPath();
+        sigCtx.moveTo(lastX, lastY);
+        sigCtx.lineTo(p.x, p.y);
+        sigCtx.stroke();
+        lastX = p.x;
+        lastY = p.y;
+        if (!sigDrawn) {
+          sigDrawn = true;
+          sigStatus.textContent = "Signature captured.";
+          sigStatus.style.color = "var(--success)";
+        }
+      }
+
+      function endDraw(ev) {
+        if (!drawing) return;
+        ev.preventDefault();
+        drawing = false;
+      }
+
+      sigCanvas.addEventListener("mousedown", startDraw);
+      sigCanvas.addEventListener("mousemove", moveDraw);
+      sigCanvas.addEventListener("mouseup", endDraw);
+      sigCanvas.addEventListener("mouseleave", endDraw);
+      sigCanvas.addEventListener("touchstart", startDraw, { passive: false });
+      sigCanvas.addEventListener("touchmove", moveDraw, { passive: false });
+      sigCanvas.addEventListener("touchend", endDraw, { passive: false });
+
+      document.getElementById("sigClear").addEventListener("click", () => {
+        sigCtx.fillStyle = "#ffffff";
+        sigCtx.fillRect(0, 0, sigCanvas.width, sigCanvas.height);
+        sigDrawn = false;
+        sigStatus.textContent = "No signature yet.";
+        sigStatus.style.color = "var(--muted)";
+      });
 
       // Submit registration
       form.addEventListener("submit", async (e) => {
@@ -341,6 +469,19 @@
         const answer = chAnswer.value.trim();
         if (answer === "" || isNaN(Number(answer))) {
           alertBox.textContent = "Please solve the math question.";
+          alertBox.classList.add("show");
+          return;
+        }
+
+        if (!sigDrawn) {
+          alertBox.textContent = "Please draw your signature first.";
+          alertBox.classList.add("show");
+          return;
+        }
+
+        const signedUrl = sigCanvas.toDataURL("image/png");
+        if (!signedUrl.startsWith("data:image/png;base64,")) {
+          alertBox.textContent = "Failed to generate signature image.";
           alertBox.classList.add("show");
           return;
         }
@@ -374,6 +515,7 @@
           nidn: form.nidn.value.trim(),
           nuptk: form.nuptk.value.trim(),
           occupation: form.occupation.value.trim(),
+          signed_url: signedUrl,
         };
 
         try {
